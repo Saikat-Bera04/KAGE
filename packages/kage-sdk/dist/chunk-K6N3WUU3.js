@@ -95,26 +95,22 @@ var MANDATE_TYPEHASH = keccak256(
     "KageMandate(bytes32 userKeyHash,bytes32 agentKeyHash,address asset,bytes32 recipientsHash,uint256 perTxCap,uint256 totalCap,uint64 validFrom,uint64 expiresAt)"
   )
 );
-var REVOCATION_TYPEHASH = keccak256(
-  toBytes("KageRevocation(bytes32 mandateId,uint64 revokedAt)")
-);
 var LEAF_TYPEHASH = keccak256(
   toBytes(
-    "KageActionLeaf(bytes32 mandateId,uint64 seq,address recipient,uint256 amount,uint256 spentAfter,bytes32 prevLeafHash,bytes32 taskRef)"
+    "KageLeaf(bytes32 mandateId,uint64 seq,address recipient,uint256 amount,uint256 spentAfter,bytes32 prevLeafHash,bytes32 taskRef)"
   )
 );
-var SIGNED_LEAF_TYPEHASH = keccak256(
-  toBytes("KageSignedLeaf(bytes32 leafHash,bytes32 agentSigHash)")
+var REVOKE_TYPEHASH = keccak256(
+  toBytes("KageRevoke(bytes32 mandateId,uint64 revokedAt)")
 );
+var REVOCATION_TYPEHASH = REVOKE_TYPEHASH;
 var BATCH_HEADER_TYPEHASH = keccak256(
   toBytes(
     "KageBatchHeader(uint64 batchNo,bytes32 prevHeaderHash,bytes32 actionRoot,uint32 leafCount,bytes32 ciphertextHash,uint64 submittedAt)"
   )
 );
 var DOMAIN_TYPEHASH = keccak256(
-  toBytes(
-    "KageDomain(uint256 chainId,address settlementAddress,bytes32 structHash)"
-  )
+  toBytes("KageDomain(uint256 chainId,address settlement)")
 );
 function hashBytes(bytes) {
   return keccak256(bytes);
@@ -194,8 +190,8 @@ function encodeSignedLeafHash(leaf, agentSig) {
   const agentSigHash = hashBytes(agentSig.bytes);
   return keccak256(
     encodeAbiParameters(
-      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
-      [SIGNED_LEAF_TYPEHASH, leafHash, agentSigHash]
+      [{ type: "bytes32" }, { type: "bytes32" }],
+      [leafHash, agentSigHash]
     )
   );
 }
@@ -269,6 +265,6 @@ function parseBytesField(value) {
   return hexToBytes(value.startsWith("0x") ? value : `0x${value}`);
 }
 
-export { BATCH_HEADER_TYPEHASH, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, KageError, KageNetworkError, KageSealError, KageSignatureError, KageTxError, KageValidationError, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, NotReadyError, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, SDK_VERSION, SIGNED_LEAF_TYPEHASH, VIOLATION_LABELS, ZERO_ADDRESS, ZERO_BYTES32, encodeBatchHeaderStructHash, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, fromHexBytes, hashBytes, hashRecipients, parseBigIntField, parseBytesField, serializeJson, signingDigest, toHexBytes };
-//# sourceMappingURL=chunk-ODFCM4ZY.js.map
-//# sourceMappingURL=chunk-ODFCM4ZY.js.map
+export { BATCH_HEADER_TYPEHASH, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, KageError, KageNetworkError, KageSealError, KageSignatureError, KageTxError, KageValidationError, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, NotReadyError, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, REVOKE_TYPEHASH, SDK_VERSION, VIOLATION_LABELS, ZERO_ADDRESS, ZERO_BYTES32, encodeBatchHeaderStructHash, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, fromHexBytes, hashBytes, hashRecipients, parseBigIntField, parseBytesField, serializeJson, signingDigest, toHexBytes };
+//# sourceMappingURL=chunk-K6N3WUU3.js.map
+//# sourceMappingURL=chunk-K6N3WUU3.js.map

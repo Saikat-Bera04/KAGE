@@ -97,26 +97,22 @@ var MANDATE_TYPEHASH = viem.keccak256(
     "KageMandate(bytes32 userKeyHash,bytes32 agentKeyHash,address asset,bytes32 recipientsHash,uint256 perTxCap,uint256 totalCap,uint64 validFrom,uint64 expiresAt)"
   )
 );
-var REVOCATION_TYPEHASH = viem.keccak256(
-  viem.toBytes("KageRevocation(bytes32 mandateId,uint64 revokedAt)")
-);
 var LEAF_TYPEHASH = viem.keccak256(
   viem.toBytes(
-    "KageActionLeaf(bytes32 mandateId,uint64 seq,address recipient,uint256 amount,uint256 spentAfter,bytes32 prevLeafHash,bytes32 taskRef)"
+    "KageLeaf(bytes32 mandateId,uint64 seq,address recipient,uint256 amount,uint256 spentAfter,bytes32 prevLeafHash,bytes32 taskRef)"
   )
 );
-var SIGNED_LEAF_TYPEHASH = viem.keccak256(
-  viem.toBytes("KageSignedLeaf(bytes32 leafHash,bytes32 agentSigHash)")
+var REVOKE_TYPEHASH = viem.keccak256(
+  viem.toBytes("KageRevoke(bytes32 mandateId,uint64 revokedAt)")
 );
+var REVOCATION_TYPEHASH = REVOKE_TYPEHASH;
 var BATCH_HEADER_TYPEHASH = viem.keccak256(
   viem.toBytes(
     "KageBatchHeader(uint64 batchNo,bytes32 prevHeaderHash,bytes32 actionRoot,uint32 leafCount,bytes32 ciphertextHash,uint64 submittedAt)"
   )
 );
 var DOMAIN_TYPEHASH = viem.keccak256(
-  viem.toBytes(
-    "KageDomain(uint256 chainId,address settlementAddress,bytes32 structHash)"
-  )
+  viem.toBytes("KageDomain(uint256 chainId,address settlement)")
 );
 function hashBytes(bytes) {
   return viem.keccak256(bytes);
@@ -196,8 +192,8 @@ function encodeSignedLeafHash(leaf, agentSig) {
   const agentSigHash = hashBytes(agentSig.bytes);
   return viem.keccak256(
     viem.encodeAbiParameters(
-      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
-      [SIGNED_LEAF_TYPEHASH, leafHash, agentSigHash]
+      [{ type: "bytes32" }, { type: "bytes32" }],
+      [leafHash, agentSigHash]
     )
   );
 }
@@ -299,8 +295,8 @@ exports.QORESEA_PURPOSE_BATCH = QORESEA_PURPOSE_BATCH;
 exports.QORESEA_PURPOSE_TASK = QORESEA_PURPOSE_TASK;
 exports.RECEIPT_CHECK_LABELS = RECEIPT_CHECK_LABELS;
 exports.REVOCATION_TYPEHASH = REVOCATION_TYPEHASH;
+exports.REVOKE_TYPEHASH = REVOKE_TYPEHASH;
 exports.SDK_VERSION = SDK_VERSION;
-exports.SIGNED_LEAF_TYPEHASH = SIGNED_LEAF_TYPEHASH;
 exports.VIOLATION_LABELS = VIOLATION_LABELS;
 exports.ZERO_ADDRESS = ZERO_ADDRESS;
 exports.ZERO_BYTES32 = ZERO_BYTES32;
@@ -317,5 +313,5 @@ exports.parseBytesField = parseBytesField;
 exports.serializeJson = serializeJson;
 exports.signingDigest = signingDigest;
 exports.toHexBytes = toHexBytes;
-//# sourceMappingURL=chunk-L7IW3BUO.cjs.map
-//# sourceMappingURL=chunk-L7IW3BUO.cjs.map
+//# sourceMappingURL=chunk-CSLWAUP6.cjs.map
+//# sourceMappingURL=chunk-CSLWAUP6.cjs.map

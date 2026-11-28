@@ -1,6 +1,6 @@
 'use strict';
 
-var chunkL7IW3BUO_cjs = require('./chunk-L7IW3BUO.cjs');
+var chunkCSLWAUP6_cjs = require('./chunk-CSLWAUP6.cjs');
 var sdk = require('@qorechain/sdk');
 var qoreseal = require('@qorechain/qoreseal');
 var viem = require('viem');
@@ -84,13 +84,13 @@ async function generateKeys() {
 }
 function sign(digest, secretKey, opts) {
   const skBytes = secretKey instanceof Uint8Array ? secretKey : secretKey.bytes;
-  if (skBytes.length !== chunkL7IW3BUO_cjs.ML_DSA_87_SECRET_KEY_LENGTH) {
-    throw new chunkL7IW3BUO_cjs.KageSignatureError(
-      `Invalid ML-DSA-87 secret key length: expected ${chunkL7IW3BUO_cjs.ML_DSA_87_SECRET_KEY_LENGTH}, got ${skBytes.length}`,
+  if (skBytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_SECRET_KEY_LENGTH) {
+    throw new chunkCSLWAUP6_cjs.KageSignatureError(
+      `Invalid ML-DSA-87 secret key length: expected ${chunkCSLWAUP6_cjs.ML_DSA_87_SECRET_KEY_LENGTH}, got ${skBytes.length}`,
       "Regenerate keys with `kage keygen`."
     );
   }
-  const msgBytes = typeof digest === "string" ? chunkL7IW3BUO_cjs.fromHexBytes(digest) : digest;
+  const msgBytes = typeof digest === "string" ? chunkCSLWAUP6_cjs.fromHexBytes(digest) : digest;
   const sigBytes = qoreDsaSign(skBytes, msgBytes, opts);
   return {
     alg: "ML-DSA-87",
@@ -100,14 +100,14 @@ function sign(digest, secretKey, opts) {
 function verify(digest, signature, publicKey) {
   const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
   const sigBytes = signature instanceof Uint8Array ? signature : signature.bytes;
-  if (pkBytes.length !== chunkL7IW3BUO_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== chunkL7IW3BUO_cjs.ML_DSA_87_SIGNATURE_LENGTH) {
+  if (pkBytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_SIGNATURE_LENGTH) {
     return false;
   }
-  const msgBytes = typeof digest === "string" ? chunkL7IW3BUO_cjs.fromHexBytes(digest) : digest;
+  const msgBytes = typeof digest === "string" ? chunkCSLWAUP6_cjs.fromHexBytes(digest) : digest;
   return qoreDsaVerify(pkBytes, msgBytes, sigBytes);
 }
 async function keyStatus(address, opts) {
-  const rest = opts?.restUrl ?? chunkL7IW3BUO_cjs.DIANA_DEFAULT_REST;
+  const rest = opts?.restUrl ?? chunkCSLWAUP6_cjs.DIANA_DEFAULT_REST;
   try {
     const status = await qoreFetchPqcStatus({
       rest,
@@ -116,7 +116,7 @@ async function keyStatus(address, opts) {
     });
     return status.registered ? "registered" : "not-registered";
   } catch (err) {
-    throw new chunkL7IW3BUO_cjs.KageNetworkError(
+    throw new chunkCSLWAUP6_cjs.KageNetworkError(
       `Failed to check PQ key status for ${address}: ${err instanceof Error ? err.message : String(err)}`,
       "Check your network connection and REST endpoint."
     );
@@ -126,7 +126,7 @@ async function registerKey(txClient, opts) {
   return qoreEnsurePqcRegistered(txClient, opts);
 }
 async function getEvmWindowStatus(address, opts) {
-  const rest = opts?.restUrl ?? chunkL7IW3BUO_cjs.DIANA_DEFAULT_REST;
+  const rest = opts?.restUrl ?? chunkCSLWAUP6_cjs.DIANA_DEFAULT_REST;
   try {
     return await qoreFetchEvmWindow({
       rest,
@@ -134,7 +134,7 @@ async function getEvmWindowStatus(address, opts) {
       fetch: opts?.fetch
     });
   } catch (err) {
-    throw new chunkL7IW3BUO_cjs.KageNetworkError(
+    throw new chunkCSLWAUP6_cjs.KageNetworkError(
       `Failed to check EVM authorization window for ${address}: ${err instanceof Error ? err.message : String(err)}`,
       "Check your network connection and REST endpoint."
     );
@@ -159,38 +159,38 @@ async function ensureEvmWindow(opts) {
   return current;
 }
 function buildMandate(input) {
-  if (input.userKey.bytes.length !== chunkL7IW3BUO_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
-      `userKey must be ${chunkL7IW3BUO_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
+  if (input.userKey.bytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
+      `userKey must be ${chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
       "userKey"
     );
   }
-  if (input.agentKey.bytes.length !== chunkL7IW3BUO_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
-      `agentKey must be ${chunkL7IW3BUO_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
+  if (input.agentKey.bytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
+      `agentKey must be ${chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
       "agentKey"
     );
   }
   if (!viem.isAddress(input.asset)) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError("asset must be a valid EVM address", "asset");
+    throw new chunkCSLWAUP6_cjs.KageValidationError("asset must be a valid EVM address", "asset");
   }
-  if (input.recipients.length === 0 || input.recipients.length > chunkL7IW3BUO_cjs.MAX_MANDATE_RECIPIENTS) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
-      `recipients must contain 1 to ${chunkL7IW3BUO_cjs.MAX_MANDATE_RECIPIENTS} addresses`,
+  if (input.recipients.length === 0 || input.recipients.length > chunkCSLWAUP6_cjs.MAX_MANDATE_RECIPIENTS) {
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
+      `recipients must contain 1 to ${chunkCSLWAUP6_cjs.MAX_MANDATE_RECIPIENTS} addresses`,
       "recipients"
     );
   }
   const seen = /* @__PURE__ */ new Set();
   for (const recipient of input.recipients) {
     if (!viem.isAddress(recipient)) {
-      throw new chunkL7IW3BUO_cjs.KageValidationError(
+      throw new chunkCSLWAUP6_cjs.KageValidationError(
         `Invalid recipient address: ${recipient}`,
         "recipients"
       );
     }
     const lower = recipient.toLowerCase();
     if (seen.has(lower)) {
-      throw new chunkL7IW3BUO_cjs.KageValidationError(
+      throw new chunkCSLWAUP6_cjs.KageValidationError(
         `Duplicate recipient address: ${recipient}`,
         "recipients"
       );
@@ -198,19 +198,19 @@ function buildMandate(input) {
     seen.add(lower);
   }
   if (input.perTxCap <= 0n) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError("perTxCap must be greater than 0", "perTxCap");
+    throw new chunkCSLWAUP6_cjs.KageValidationError("perTxCap must be greater than 0", "perTxCap");
   }
   if (input.totalCap <= 0n) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError("totalCap must be greater than 0", "totalCap");
+    throw new chunkCSLWAUP6_cjs.KageValidationError("totalCap must be greater than 0", "totalCap");
   }
   if (input.perTxCap > input.totalCap) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
       "perTxCap cannot exceed totalCap",
       "perTxCap"
     );
   }
   if (input.expiresAt <= input.validFrom) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
       "expiresAt must be greater than validFrom",
       "expiresAt"
     );
@@ -227,11 +227,11 @@ function buildMandate(input) {
   };
 }
 function hashMandate(mandate) {
-  return chunkL7IW3BUO_cjs.encodeMandateStructHash(mandate);
+  return chunkCSLWAUP6_cjs.encodeMandateStructHash(mandate);
 }
 async function signMandate(mandate, userSecretKey, domain) {
   const id = hashMandate(mandate);
-  const digest = chunkL7IW3BUO_cjs.signingDigest(id, domain);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(id, domain);
   const userSig = sign(digest, userSecretKey);
   return {
     ...mandate,
@@ -244,12 +244,12 @@ async function verifyMandate(signedMandate, domain) {
   if (expectedId !== signedMandate.id) {
     return false;
   }
-  const digest = chunkL7IW3BUO_cjs.signingDigest(signedMandate.id, domain);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(signedMandate.id, domain);
   return verify(digest, signedMandate.userSig, signedMandate.userKey);
 }
 function buildRevocation(mandateId, at) {
   if (at <= 0n) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError("revokedAt must be greater than 0", "revokedAt");
+    throw new chunkCSLWAUP6_cjs.KageValidationError("revokedAt must be greater than 0", "revokedAt");
   }
   return {
     mandateId,
@@ -257,8 +257,8 @@ function buildRevocation(mandateId, at) {
   };
 }
 async function signRevocation(revocation, userSecretKey, domain) {
-  const structHash = chunkL7IW3BUO_cjs.encodeRevocationStructHash(revocation);
-  const digest = chunkL7IW3BUO_cjs.signingDigest(structHash, domain);
+  const structHash = chunkCSLWAUP6_cjs.encodeRevocationStructHash(revocation);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
   const userSig = sign(digest, userSecretKey);
   return {
     ...revocation,
@@ -266,19 +266,19 @@ async function signRevocation(revocation, userSecretKey, domain) {
   };
 }
 async function verifyRevocation(signedRevocation, mandate, domain) {
-  const structHash = chunkL7IW3BUO_cjs.encodeRevocationStructHash(signedRevocation);
-  const digest = chunkL7IW3BUO_cjs.signingDigest(structHash, domain);
+  const structHash = chunkCSLWAUP6_cjs.encodeRevocationStructHash(signedRevocation);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
   return verify(digest, signedRevocation.userSig, mandate.userKey);
 }
 function nextLeaf(prev, mandate, params) {
   if (!viem.isAddress(params.recipient)) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
       `Invalid recipient address: ${params.recipient}`,
       "recipient"
     );
   }
   if (params.amount <= 0n) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError("amount must be greater than 0", "amount");
+    throw new chunkCSLWAUP6_cjs.KageValidationError("amount must be greater than 0", "amount");
   }
   const mandateId = "id" in mandate ? mandate.id : hashMandate(mandate);
   if (prev === null) {
@@ -288,7 +288,7 @@ function nextLeaf(prev, mandate, params) {
       recipient: params.recipient,
       amount: params.amount,
       spentAfter: params.amount,
-      prevLeafHash: chunkL7IW3BUO_cjs.ZERO_BYTES32,
+      prevLeafHash: chunkCSLWAUP6_cjs.ZERO_BYTES32,
       taskRef: params.taskRef
     };
   }
@@ -303,13 +303,13 @@ function nextLeaf(prev, mandate, params) {
   };
 }
 function hashLeaf(leaf) {
-  return chunkL7IW3BUO_cjs.encodeLeafStructHash(leaf);
+  return chunkCSLWAUP6_cjs.encodeLeafStructHash(leaf);
 }
 async function signLeaf(leaf, agentSecretKey, domain) {
   const structHash = hashLeaf(leaf);
-  const digest = chunkL7IW3BUO_cjs.signingDigest(structHash, domain);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
   const agentSig = sign(digest, agentSecretKey);
-  const hash = chunkL7IW3BUO_cjs.encodeSignedLeafHash(leaf, agentSig);
+  const hash = chunkCSLWAUP6_cjs.encodeSignedLeafHash(leaf, agentSig);
   return {
     ...leaf,
     agentSig,
@@ -317,12 +317,12 @@ async function signLeaf(leaf, agentSecretKey, domain) {
   };
 }
 function verifyLeafSig(leaf, agentKey, domain) {
-  const expectedHash = chunkL7IW3BUO_cjs.encodeSignedLeafHash(leaf, leaf.agentSig);
+  const expectedHash = chunkCSLWAUP6_cjs.encodeSignedLeafHash(leaf, leaf.agentSig);
   if (expectedHash !== leaf.hash) {
     return false;
   }
   const structHash = hashLeaf(leaf);
-  const digest = chunkL7IW3BUO_cjs.signingDigest(structHash, domain);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
   return verify(digest, leaf.agentSig, agentKey);
 }
 function hashPair(a, b) {
@@ -332,9 +332,9 @@ function buildTree(leafHashes) {
   if (leafHashes.length === 0) {
     return {
       leaves: [],
-      root: chunkL7IW3BUO_cjs.ZERO_BYTES32,
+      root: chunkCSLWAUP6_cjs.ZERO_BYTES32,
       proof() {
-        throw new chunkL7IW3BUO_cjs.KageValidationError("Cannot build proof for empty tree", "index");
+        throw new chunkCSLWAUP6_cjs.KageValidationError("Cannot build proof for empty tree", "index");
       }
     };
   }
@@ -359,7 +359,7 @@ function buildTree(leafHashes) {
     root,
     proof(index) {
       if (index < 0 || index >= leafHashes.length || !Number.isInteger(index)) {
-        throw new chunkL7IW3BUO_cjs.KageValidationError(
+        throw new chunkCSLWAUP6_cjs.KageValidationError(
           `Leaf index ${index} out of bounds (0..${leafHashes.length - 1})`,
           "index"
         );
@@ -390,16 +390,16 @@ function verifyProof(leafHash, proof, root) {
 // src/batch.ts
 function buildBatch(input) {
   if (input.batchNo <= 0n) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError("batchNo must be greater than 0", "batchNo");
+    throw new chunkCSLWAUP6_cjs.KageValidationError("batchNo must be greater than 0", "batchNo");
   }
   if (input.leaves.length === 0) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
       "A batch must contain at least one leaf",
       "leaves"
     );
   }
   if (input.submittedAt <= 0n) {
-    throw new chunkL7IW3BUO_cjs.KageValidationError(
+    throw new chunkCSLWAUP6_cjs.KageValidationError(
       "submittedAt must be greater than 0",
       "submittedAt"
     );
@@ -407,7 +407,7 @@ function buildBatch(input) {
   const tree = buildTree(input.leaves.map((l) => l.hash));
   return {
     batchNo: input.batchNo,
-    prevHeaderHash: input.prevHeaderHash ?? chunkL7IW3BUO_cjs.ZERO_BYTES32,
+    prevHeaderHash: input.prevHeaderHash ?? chunkCSLWAUP6_cjs.ZERO_BYTES32,
     actionRoot: tree.root,
     leafCount: input.leaves.length,
     ciphertextHash: input.ciphertextHash,
@@ -415,11 +415,11 @@ function buildBatch(input) {
   };
 }
 function hashHeader(header) {
-  return chunkL7IW3BUO_cjs.encodeBatchHeaderStructHash(header);
+  return chunkCSLWAUP6_cjs.encodeBatchHeaderStructHash(header);
 }
 async function signBatch(header, leaves, operatorSecretKey, domain) {
   const headerHash = hashHeader(header);
-  const digest = chunkL7IW3BUO_cjs.signingDigest(headerHash, domain);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(headerHash, domain);
   const operatorSig = sign(digest, operatorSecretKey);
   return {
     header,
@@ -433,7 +433,7 @@ function verifyBatchSig(batch, operatorKey, domain) {
   if (expectedHash !== batch.headerHash) {
     return false;
   }
-  const digest = chunkL7IW3BUO_cjs.signingDigest(batch.headerHash, domain);
+  const digest = chunkCSLWAUP6_cjs.signingDigest(batch.headerHash, domain);
   return verify(digest, batch.operatorSig, operatorKey);
 }
 
@@ -453,7 +453,7 @@ function checkV4(leaf, mandate) {
 }
 function checkV5(prev, leaf) {
   if (prev === null) {
-    return leaf.seq === 1n && leaf.spentAfter === leaf.amount && leaf.prevLeafHash.toLowerCase() === chunkL7IW3BUO_cjs.ZERO_BYTES32.toLowerCase();
+    return leaf.seq === 1n && leaf.spentAfter === leaf.amount && leaf.prevLeafHash.toLowerCase() === chunkCSLWAUP6_cjs.ZERO_BYTES32.toLowerCase();
   }
   return leaf.seq === prev.seq + 1n && leaf.spentAfter === prev.spentAfter + leaf.amount && leaf.prevLeafHash.toLowerCase() === prev.hash.toLowerCase();
 }
@@ -578,19 +578,19 @@ var textEncoder = new TextEncoder();
 var textDecoder = new TextDecoder();
 async function sealFor(members, plaintext, aad, opts) {
   if (members.length === 0) {
-    throw new chunkL7IW3BUO_cjs.KageSealError("At least one member KEM public key is required");
+    throw new chunkCSLWAUP6_cjs.KageSealError("At least one member KEM public key is required");
   }
   for (const m of members) {
-    if (m.bytes.length !== chunkL7IW3BUO_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH) {
-      throw new chunkL7IW3BUO_cjs.KageSealError(
-        `Invalid ML-KEM-1024 public key length: expected ${chunkL7IW3BUO_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH}, got ${m.bytes.length}`
+    if (m.bytes.length !== chunkCSLWAUP6_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH) {
+      throw new chunkCSLWAUP6_cjs.KageSealError(
+        `Invalid ML-KEM-1024 public key length: expected ${chunkCSLWAUP6_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH}, got ${m.bytes.length}`
       );
     }
   }
   try {
     const bytes = qoreSealEncrypt({
-      chainId: opts?.chainId ?? chunkL7IW3BUO_cjs.DIANA_COSMOS_CHAIN_ID,
-      purpose: opts?.purpose ?? chunkL7IW3BUO_cjs.QORESEA_PURPOSE_BATCH,
+      chainId: opts?.chainId ?? chunkCSLWAUP6_cjs.DIANA_COSMOS_CHAIN_ID,
+      purpose: opts?.purpose ?? chunkCSLWAUP6_cjs.QORESEA_PURPOSE_BATCH,
       recipients: members.map((m) => ({ mlkemPublicKey: m.bytes })),
       plaintext,
       aad
@@ -601,7 +601,7 @@ async function sealFor(members, plaintext, aad, opts) {
       bytes
     };
   } catch (err) {
-    throw new chunkL7IW3BUO_cjs.KageSealError(
+    throw new chunkCSLWAUP6_cjs.KageSealError(
       `Failed to seal payload: ${err instanceof Error ? err.message : String(err)}`
     );
   }
@@ -610,15 +610,15 @@ async function openEnvelope(env, memberSecretKey, aad, opts) {
   const envBytes = env instanceof Uint8Array ? env : env.bytes;
   const skBytes = memberSecretKey instanceof Uint8Array ? memberSecretKey : memberSecretKey.bytes;
   const pkBytes = memberSecretKey instanceof Uint8Array ? void 0 : memberSecretKey.publicKey;
-  if (skBytes.length !== chunkL7IW3BUO_cjs.ML_KEM_1024_SECRET_KEY_LENGTH) {
-    throw new chunkL7IW3BUO_cjs.KageSealError(
-      `Invalid ML-KEM-1024 secret key length: expected ${chunkL7IW3BUO_cjs.ML_KEM_1024_SECRET_KEY_LENGTH}, got ${skBytes.length}`
+  if (skBytes.length !== chunkCSLWAUP6_cjs.ML_KEM_1024_SECRET_KEY_LENGTH) {
+    throw new chunkCSLWAUP6_cjs.KageSealError(
+      `Invalid ML-KEM-1024 secret key length: expected ${chunkCSLWAUP6_cjs.ML_KEM_1024_SECRET_KEY_LENGTH}, got ${skBytes.length}`
     );
   }
   try {
     return qoreSealDecrypt({
-      chainId: opts?.chainId ?? chunkL7IW3BUO_cjs.DIANA_COSMOS_CHAIN_ID,
-      purpose: opts?.purpose ?? chunkL7IW3BUO_cjs.QORESEA_PURPOSE_BATCH,
+      chainId: opts?.chainId ?? chunkCSLWAUP6_cjs.DIANA_COSMOS_CHAIN_ID,
+      purpose: opts?.purpose ?? chunkCSLWAUP6_cjs.QORESEA_PURPOSE_BATCH,
       envelope: envBytes,
       mlkemSecretKey: skBytes,
       mlkemPublicKey: pkBytes,
@@ -626,21 +626,21 @@ async function openEnvelope(env, memberSecretKey, aad, opts) {
     });
   } catch (err) {
     if (qoreseal.isQoreSealError(err)) {
-      throw new chunkL7IW3BUO_cjs.KageSealError(`Cannot open sealed envelope: ${err.message}`);
+      throw new chunkCSLWAUP6_cjs.KageSealError(`Cannot open sealed envelope: ${err.message}`);
     }
-    throw new chunkL7IW3BUO_cjs.KageSealError(
+    throw new chunkCSLWAUP6_cjs.KageSealError(
       `Cannot open sealed envelope: ${err instanceof Error ? err.message : String(err)}`
     );
   }
 }
 async function sealTask(text, agentKemKey, aad = new Uint8Array(0)) {
   return sealFor([agentKemKey], textEncoder.encode(text), aad, {
-    purpose: chunkL7IW3BUO_cjs.QORESEA_PURPOSE_TASK
+    purpose: chunkCSLWAUP6_cjs.QORESEA_PURPOSE_TASK
   });
 }
 async function openTask(env, agentKemSecretKey, aad = new Uint8Array(0)) {
   const plain = await openEnvelope(env, agentKemSecretKey, aad, {
-    purpose: chunkL7IW3BUO_cjs.QORESEA_PURPOSE_TASK
+    purpose: chunkCSLWAUP6_cjs.QORESEA_PURPOSE_TASK
   });
   return textDecoder.decode(plain);
 }
@@ -918,7 +918,7 @@ function encodeLeafBytes(leaf) {
       leaf.spentAfter,
       leaf.prevLeafHash,
       leaf.taskRef,
-      chunkL7IW3BUO_cjs.toHexBytes(leaf.agentSig.bytes)
+      chunkCSLWAUP6_cjs.toHexBytes(leaf.agentSig.bytes)
     ]
   );
 }
@@ -935,14 +935,14 @@ function decodeRevertReason(err) {
   return err instanceof Error ? err.message : String(err);
 }
 function explorerTx(hash) {
-  return qoreExplorerTxUrl(chunkL7IW3BUO_cjs.EXPLORER_BASE_URL, hash);
+  return qoreExplorerTxUrl(chunkCSLWAUP6_cjs.EXPLORER_BASE_URL, hash);
 }
 function explorerAddress(addr) {
-  return qoreExplorerAddressUrl(chunkL7IW3BUO_cjs.EXPLORER_BASE_URL, addr);
+  return qoreExplorerAddressUrl(chunkCSLWAUP6_cjs.EXPLORER_BASE_URL, addr);
 }
 function createKageClient(config) {
-  const chainId = config.chainId ?? chunkL7IW3BUO_cjs.DIANA_CHAIN_ID;
-  const rpcUrl = config.rpcUrl ?? chunkL7IW3BUO_cjs.DIANA_DEFAULT_EVM_RPC;
+  const chainId = config.chainId ?? chunkCSLWAUP6_cjs.DIANA_CHAIN_ID;
+  const rpcUrl = config.rpcUrl ?? chunkCSLWAUP6_cjs.DIANA_DEFAULT_EVM_RPC;
   const settlementAddress = config.settlementAddress;
   const chain = viem.defineChain({
     id: chainId,
@@ -950,7 +950,7 @@ function createKageClient(config) {
     nativeCurrency: { name: "QOR", symbol: "QOR", decimals: 18 },
     rpcUrls: { default: { http: [rpcUrl] } },
     blockExplorers: {
-      default: { name: "Qore Explorer", url: chunkL7IW3BUO_cjs.EXPLORER_BASE_URL }
+      default: { name: "Qore Explorer", url: chunkCSLWAUP6_cjs.EXPLORER_BASE_URL }
     }
   });
   const publicClient = viem.createPublicClient({
@@ -964,7 +964,7 @@ function createKageClient(config) {
   }) : null;
   function requireWallet() {
     if (!walletClient || !config.account) {
-      throw new chunkL7IW3BUO_cjs.NotReadyError(
+      throw new chunkCSLWAUP6_cjs.NotReadyError(
         "No signer account configured on KageClient",
         "Pass `account` to createKageClient() or provide a key file."
       );
@@ -991,7 +991,7 @@ function createKageClient(config) {
               hash
             });
             if (receipt.status === "reverted") {
-              throw new chunkL7IW3BUO_cjs.KageTxError(`Transaction ${hash} reverted`, {
+              throw new chunkCSLWAUP6_cjs.KageTxError(`Transaction ${hash} reverted`, {
                 txHash: hash,
                 reason: "reverted"
               });
@@ -1002,8 +1002,8 @@ function createKageClient(config) {
               status: receipt.status
             };
           } catch (err) {
-            if (err instanceof chunkL7IW3BUO_cjs.KageTxError) throw err;
-            throw new chunkL7IW3BUO_cjs.KageTxError(
+            if (err instanceof chunkCSLWAUP6_cjs.KageTxError) throw err;
+            throw new chunkCSLWAUP6_cjs.KageTxError(
               `Transaction ${hash} failed: ${decodeRevertReason(err)}`,
               { txHash: hash, reason: decodeRevertReason(err) }
             );
@@ -1011,8 +1011,8 @@ function createKageClient(config) {
         }
       };
     } catch (err) {
-      if (err instanceof chunkL7IW3BUO_cjs.KageTxError) throw err;
-      throw new chunkL7IW3BUO_cjs.KageTxError(
+      if (err instanceof chunkCSLWAUP6_cjs.KageTxError) throw err;
+      throw new chunkCSLWAUP6_cjs.KageTxError(
         `Contract call ${fnName} failed: ${decodeRevertReason(err)}`,
         { reason: decodeRevertReason(err) }
       );
@@ -1059,8 +1059,8 @@ function createKageClient(config) {
     async registerMandate(mandate) {
       return execWrite("registerMandate", [
         {
-          userKey: chunkL7IW3BUO_cjs.toHexBytes(mandate.userKey.bytes),
-          agentKey: chunkL7IW3BUO_cjs.toHexBytes(mandate.agentKey.bytes),
+          userKey: chunkCSLWAUP6_cjs.toHexBytes(mandate.userKey.bytes),
+          agentKey: chunkCSLWAUP6_cjs.toHexBytes(mandate.agentKey.bytes),
           asset: mandate.asset,
           recipients: mandate.recipients,
           perTxCap: mandate.perTxCap,
@@ -1068,14 +1068,14 @@ function createKageClient(config) {
           validFrom: mandate.validFrom,
           expiresAt: mandate.expiresAt
         },
-        chunkL7IW3BUO_cjs.toHexBytes(mandate.userSig.bytes)
+        chunkCSLWAUP6_cjs.toHexBytes(mandate.userSig.bytes)
       ]);
     },
     async revokeMandate(revocation) {
       return execWrite("revokeMandate", [
         revocation.mandateId,
         revocation.revokedAt,
-        chunkL7IW3BUO_cjs.toHexBytes(revocation.userSig.bytes)
+        chunkCSLWAUP6_cjs.toHexBytes(revocation.userSig.bytes)
       ]);
     },
     async bondOperator(amountWei) {
@@ -1091,7 +1091,7 @@ function createKageClient(config) {
           ciphertextHash: batch.header.ciphertextHash,
           submittedAt: batch.header.submittedAt
         },
-        chunkL7IW3BUO_cjs.toHexBytes(batch.operatorSig.bytes)
+        chunkCSLWAUP6_cjs.toHexBytes(batch.operatorSig.bytes)
       ]);
     },
     async challengeViolation(args) {
@@ -1262,7 +1262,7 @@ function buildReceipt(taskRef, batch, txs) {
       finalize: txs.finalize,
       withdrawals: [...txs.withdrawals]
     },
-    checks: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
+    checks: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
       id: idx + 1,
       label,
       ok: null
@@ -1270,7 +1270,7 @@ function buildReceipt(taskRef, batch, txs) {
   };
 }
 async function verifyReceipt(receipt, client, opts = {}) {
-  const checks = chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
+  const checks = chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
     id: idx + 1,
     label,
     ok: null
@@ -1289,7 +1289,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
       ok = await verifyMandate(opts.mandate);
       detail = ok ? "ML-DSA-87 mandate signature verified" : "Mandate ML-DSA-87 signature invalid";
     } else if (ok && onChainMandate) {
-      const keyBytes = chunkL7IW3BUO_cjs.fromHexBytes(onChainMandate.userKey);
+      const keyBytes = chunkCSLWAUP6_cjs.fromHexBytes(onChainMandate.userKey);
       if (keyBytes.length === 0) {
         ok = false;
         detail = "Mandate userKey is empty";
@@ -1297,7 +1297,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 1,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[0],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[0],
       ok,
       detail,
       txHash: receipt.txHashes.mandate
@@ -1305,7 +1305,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 1,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[0],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[0],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.mandate
@@ -1323,7 +1323,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 2,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[1],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[1],
       ok,
       detail,
       txHash: receipt.txHashes.batch
@@ -1331,7 +1331,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 2,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[1],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[1],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.batch
@@ -1356,14 +1356,14 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 3,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[2],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[2],
       ok,
       detail
     });
   } catch (err) {
     emit({
       id: 3,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[2],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[2],
       ok: false,
       detail: err instanceof Error ? err.message : String(err)
     });
@@ -1383,14 +1383,14 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 4,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[3],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[3],
       ok,
       detail
     });
   } catch (err) {
     emit({
       id: 4,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[3],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[3],
       ok: false,
       detail: err instanceof Error ? err.message : String(err)
     });
@@ -1413,14 +1413,14 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 5,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[4],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[4],
       ok,
       detail
     });
   } catch (err) {
     emit({
       id: 5,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[4],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[4],
       ok: false,
       detail: err instanceof Error ? err.message : String(err)
     });
@@ -1434,7 +1434,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 6,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[5],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[5],
       ok,
       detail,
       txHash: receipt.txHashes.finalize
@@ -1442,7 +1442,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 6,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[5],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[5],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.finalize
@@ -1452,7 +1452,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     if (receipt.leafHashes.length === 0) {
       emit({
         id: 7,
-        label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[6],
+        label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[6],
         ok: false,
         detail: "No leaves to verify"
       });
@@ -1464,7 +1464,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
       const ok = paidCount === receipt.leafHashes.length;
       emit({
         id: 7,
-        label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[6],
+        label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[6],
         ok,
         detail: ok ? `All ${paidCount}/${receipt.leafHashes.length} leaf withdrawals paid` : `${paidCount}/${receipt.leafHashes.length} leaf withdrawals paid`,
         txHash: receipt.txHashes.withdrawals[0]
@@ -1473,7 +1473,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 7,
-      label: chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS[6],
+      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[6],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.withdrawals[0]
@@ -1487,187 +1487,187 @@ async function verifyReceipt(receipt, client, opts = {}) {
 
 Object.defineProperty(exports, "BATCH_HEADER_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.BATCH_HEADER_TYPEHASH; }
+  get: function () { return chunkCSLWAUP6_cjs.BATCH_HEADER_TYPEHASH; }
 });
 Object.defineProperty(exports, "DEFAULT_CHALLENGE_WINDOW_SECONDS", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DEFAULT_CHALLENGE_WINDOW_SECONDS; }
+  get: function () { return chunkCSLWAUP6_cjs.DEFAULT_CHALLENGE_WINDOW_SECONDS; }
 });
 Object.defineProperty(exports, "DIANA_CHAIN_ID", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DIANA_CHAIN_ID; }
+  get: function () { return chunkCSLWAUP6_cjs.DIANA_CHAIN_ID; }
 });
 Object.defineProperty(exports, "DIANA_COSMOS_CHAIN_ID", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DIANA_COSMOS_CHAIN_ID; }
+  get: function () { return chunkCSLWAUP6_cjs.DIANA_COSMOS_CHAIN_ID; }
 });
 Object.defineProperty(exports, "DIANA_DEFAULT_EVM_RPC", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DIANA_DEFAULT_EVM_RPC; }
+  get: function () { return chunkCSLWAUP6_cjs.DIANA_DEFAULT_EVM_RPC; }
 });
 Object.defineProperty(exports, "DIANA_DEFAULT_REST", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DIANA_DEFAULT_REST; }
+  get: function () { return chunkCSLWAUP6_cjs.DIANA_DEFAULT_REST; }
 });
 Object.defineProperty(exports, "DIANA_DEFAULT_RPC", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DIANA_DEFAULT_RPC; }
+  get: function () { return chunkCSLWAUP6_cjs.DIANA_DEFAULT_RPC; }
 });
 Object.defineProperty(exports, "DOMAIN_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.DOMAIN_TYPEHASH; }
+  get: function () { return chunkCSLWAUP6_cjs.DOMAIN_TYPEHASH; }
 });
 Object.defineProperty(exports, "EXPLORER_BASE_URL", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.EXPLORER_BASE_URL; }
+  get: function () { return chunkCSLWAUP6_cjs.EXPLORER_BASE_URL; }
 });
 Object.defineProperty(exports, "KageError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.KageError; }
+  get: function () { return chunkCSLWAUP6_cjs.KageError; }
 });
 Object.defineProperty(exports, "KageNetworkError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.KageNetworkError; }
+  get: function () { return chunkCSLWAUP6_cjs.KageNetworkError; }
 });
 Object.defineProperty(exports, "KageSealError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.KageSealError; }
+  get: function () { return chunkCSLWAUP6_cjs.KageSealError; }
 });
 Object.defineProperty(exports, "KageSignatureError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.KageSignatureError; }
+  get: function () { return chunkCSLWAUP6_cjs.KageSignatureError; }
 });
 Object.defineProperty(exports, "KageTxError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.KageTxError; }
+  get: function () { return chunkCSLWAUP6_cjs.KageTxError; }
 });
 Object.defineProperty(exports, "KageValidationError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.KageValidationError; }
+  get: function () { return chunkCSLWAUP6_cjs.KageValidationError; }
 });
 Object.defineProperty(exports, "LEAF_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.LEAF_TYPEHASH; }
+  get: function () { return chunkCSLWAUP6_cjs.LEAF_TYPEHASH; }
 });
 Object.defineProperty(exports, "MANDATE_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.MANDATE_TYPEHASH; }
+  get: function () { return chunkCSLWAUP6_cjs.MANDATE_TYPEHASH; }
 });
 Object.defineProperty(exports, "MAX_MANDATE_RECIPIENTS", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.MAX_MANDATE_RECIPIENTS; }
+  get: function () { return chunkCSLWAUP6_cjs.MAX_MANDATE_RECIPIENTS; }
 });
 Object.defineProperty(exports, "ML_DSA_87_PUBLIC_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH; }
+  get: function () { return chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "ML_DSA_87_SECRET_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ML_DSA_87_SECRET_KEY_LENGTH; }
+  get: function () { return chunkCSLWAUP6_cjs.ML_DSA_87_SECRET_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "ML_DSA_87_SIGNATURE_LENGTH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ML_DSA_87_SIGNATURE_LENGTH; }
+  get: function () { return chunkCSLWAUP6_cjs.ML_DSA_87_SIGNATURE_LENGTH; }
 });
 Object.defineProperty(exports, "ML_KEM_1024_PUBLIC_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH; }
+  get: function () { return chunkCSLWAUP6_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "ML_KEM_1024_SECRET_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ML_KEM_1024_SECRET_KEY_LENGTH; }
+  get: function () { return chunkCSLWAUP6_cjs.ML_KEM_1024_SECRET_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "NotReadyError", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.NotReadyError; }
+  get: function () { return chunkCSLWAUP6_cjs.NotReadyError; }
 });
 Object.defineProperty(exports, "QORESEA_PURPOSE_BATCH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.QORESEA_PURPOSE_BATCH; }
+  get: function () { return chunkCSLWAUP6_cjs.QORESEA_PURPOSE_BATCH; }
 });
 Object.defineProperty(exports, "QORESEA_PURPOSE_TASK", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.QORESEA_PURPOSE_TASK; }
+  get: function () { return chunkCSLWAUP6_cjs.QORESEA_PURPOSE_TASK; }
 });
 Object.defineProperty(exports, "RECEIPT_CHECK_LABELS", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.RECEIPT_CHECK_LABELS; }
+  get: function () { return chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS; }
 });
 Object.defineProperty(exports, "REVOCATION_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.REVOCATION_TYPEHASH; }
+  get: function () { return chunkCSLWAUP6_cjs.REVOCATION_TYPEHASH; }
+});
+Object.defineProperty(exports, "REVOKE_TYPEHASH", {
+  enumerable: true,
+  get: function () { return chunkCSLWAUP6_cjs.REVOKE_TYPEHASH; }
 });
 Object.defineProperty(exports, "SDK_VERSION", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.SDK_VERSION; }
-});
-Object.defineProperty(exports, "SIGNED_LEAF_TYPEHASH", {
-  enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.SIGNED_LEAF_TYPEHASH; }
+  get: function () { return chunkCSLWAUP6_cjs.SDK_VERSION; }
 });
 Object.defineProperty(exports, "VIOLATION_LABELS", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.VIOLATION_LABELS; }
+  get: function () { return chunkCSLWAUP6_cjs.VIOLATION_LABELS; }
 });
 Object.defineProperty(exports, "ZERO_ADDRESS", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ZERO_ADDRESS; }
+  get: function () { return chunkCSLWAUP6_cjs.ZERO_ADDRESS; }
 });
 Object.defineProperty(exports, "ZERO_BYTES32", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.ZERO_BYTES32; }
+  get: function () { return chunkCSLWAUP6_cjs.ZERO_BYTES32; }
 });
 Object.defineProperty(exports, "encodeBatchHeaderStructHash", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.encodeBatchHeaderStructHash; }
+  get: function () { return chunkCSLWAUP6_cjs.encodeBatchHeaderStructHash; }
 });
 Object.defineProperty(exports, "encodeLeafStructHash", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.encodeLeafStructHash; }
+  get: function () { return chunkCSLWAUP6_cjs.encodeLeafStructHash; }
 });
 Object.defineProperty(exports, "encodeMandateStructHash", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.encodeMandateStructHash; }
+  get: function () { return chunkCSLWAUP6_cjs.encodeMandateStructHash; }
 });
 Object.defineProperty(exports, "encodeRevocationStructHash", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.encodeRevocationStructHash; }
+  get: function () { return chunkCSLWAUP6_cjs.encodeRevocationStructHash; }
 });
 Object.defineProperty(exports, "encodeSignedLeafHash", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.encodeSignedLeafHash; }
+  get: function () { return chunkCSLWAUP6_cjs.encodeSignedLeafHash; }
 });
 Object.defineProperty(exports, "fromHexBytes", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.fromHexBytes; }
+  get: function () { return chunkCSLWAUP6_cjs.fromHexBytes; }
 });
 Object.defineProperty(exports, "hashBytes", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.hashBytes; }
+  get: function () { return chunkCSLWAUP6_cjs.hashBytes; }
 });
 Object.defineProperty(exports, "hashRecipients", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.hashRecipients; }
+  get: function () { return chunkCSLWAUP6_cjs.hashRecipients; }
 });
 Object.defineProperty(exports, "parseBigIntField", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.parseBigIntField; }
+  get: function () { return chunkCSLWAUP6_cjs.parseBigIntField; }
 });
 Object.defineProperty(exports, "parseBytesField", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.parseBytesField; }
+  get: function () { return chunkCSLWAUP6_cjs.parseBytesField; }
 });
 Object.defineProperty(exports, "serializeJson", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.serializeJson; }
+  get: function () { return chunkCSLWAUP6_cjs.serializeJson; }
 });
 Object.defineProperty(exports, "signingDigest", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.signingDigest; }
+  get: function () { return chunkCSLWAUP6_cjs.signingDigest; }
 });
 Object.defineProperty(exports, "toHexBytes", {
   enumerable: true,
-  get: function () { return chunkL7IW3BUO_cjs.toHexBytes; }
+  get: function () { return chunkCSLWAUP6_cjs.toHexBytes; }
 });
 exports.KageSettlementAbi = KageSettlementAbi;
 exports.buildBatch = buildBatch;
