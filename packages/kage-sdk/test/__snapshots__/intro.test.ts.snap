@@ -1,0 +1,61 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`eclipse intro renderFrame > matches snapshots at t = 0, 0.35, 0.7, 1.15 with color off 1`] = `
+[
+  "",
+  "             ▄▄",
+  "         ▄▄██████▄▄",
+  "        ▄██████████▄",
+  "       ▄████████████▄",
+  "       ▀████████████▀",
+  "        ▀██████████▀",
+  "         ▀▀██████▀▀",
+  "             ▀▀",
+  "",
+]
+`;
+
+exports[`eclipse intro renderFrame > matches snapshots at t = 0, 0.35, 0.7, 1.15 with color off 2`] = `
+[
+  "",
+  "             ▄▄",
+  "         ▄▄███▀",
+  "        ▄████",
+  "       ▄█████",
+  "       ▀██████",
+  "        ▀██████▄",
+  "         ▀▀██████▀▀",
+  "             ▀▀",
+  "",
+]
+`;
+
+exports[`eclipse intro renderFrame > matches snapshots at t = 0, 0.35, 0.7, 1.15 with color off 3`] = `
+[
+  "           ······",
+  "        ····     ···••",
+  "      ·· ▄▄▀        ••",
+  "     ·· ▄██           ·",
+  "     · ▄██▄           ·",
+  "     · ▀███▄          ·",
+  "     ·· ▀████▄       ··",
+  "      ·· ▀▀██████▀▀ ··",
+  "        ···· ▀▀ ····",
+  "           ······",
+]
+`;
+
+exports[`eclipse intro renderFrame > matches snapshots at t = 0, 0.35, 0.7, 1.15 with color off 4`] = `
+[
+  "           ······",
+  "        ····     ···••",
+  "      ·· ▄▄▀        ••",
+  "     ·· ▄██           ·",
+  "     · ▄██▄           ·       kage",
+  "     · ▀███▄          ·       AI proposes. The rollup enforces.",
+  "     ·· ▀████▄       ··",
+  "      ·· ▀▀██████▀▀ ··",
+  "        ···· ▀▀ ····",
+  "           ······",
+]
+`;
