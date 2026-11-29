@@ -4,6 +4,7 @@ import {
   pqcVerify,
   fetchPqcStatus,
   fetchEvmWindow,
+  fetchKemKey,
   openEvmWindowMsg,
   ensurePqcRegistered,
   getNetwork,
@@ -54,6 +55,14 @@ export async function qoreFetchEvmWindow(opts: {
   fetch?: typeof globalThis.fetch;
 }): Promise<EvmWindow> {
   return fetchEvmWindow(opts);
+}
+
+export async function qoreFetchKemKey(opts: {
+  rest: string;
+  address: string;
+  fetch?: typeof globalThis.fetch;
+}) {
+  return fetchKemKey(opts);
 }
 
 export function qoreBuildOpenEvmWindowMsg(

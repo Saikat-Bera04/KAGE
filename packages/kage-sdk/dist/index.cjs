@@ -1,9 +1,9 @@
 'use strict';
 
-var chunkCSLWAUP6_cjs = require('./chunk-CSLWAUP6.cjs');
+var chunkSG74VZRL_cjs = require('./chunk-SG74VZRL.cjs');
+var viem = require('viem');
 var sdk = require('@qorechain/sdk');
 var qoreseal = require('@qorechain/qoreseal');
-var viem = require('viem');
 
 function qoreGenerateDsaKeypair(seed) {
   return sdk.generatePqcKeypair(seed);
@@ -20,11 +20,20 @@ async function qoreFetchPqcStatus(opts) {
 async function qoreFetchEvmWindow(opts) {
   return sdk.fetchEvmWindow(opts);
 }
+async function qoreFetchKemKey(opts) {
+  return sdk.fetchKemKey(opts);
+}
 function qoreBuildOpenEvmWindowMsg(params) {
   return sdk.openEvmWindowMsg(params);
 }
 async function qoreEnsurePqcRegistered(txClient, opts) {
   return sdk.ensurePqcRegistered(txClient, opts);
+}
+function qoreToEvmAddress(qorAddress) {
+  return sdk.qorToEvm(qorAddress);
+}
+function qoreToQorAddress(evmAddress) {
+  return sdk.evmToQor(evmAddress);
 }
 function qoreExplorerTxUrl(baseUrl, txHash) {
   return sdk.explorerTxUrl({ explorerUrl: baseUrl }, txHash) ?? `${baseUrl}/tx/${txHash}`;
@@ -64,13 +73,88 @@ function qoreSealDecrypt(args) {
 }
 
 // src/pq.ts
+var configuredPqMode;
+function setPqMode(mode) {
+  configuredPqMode = mode;
+}
+function getPqMode() {
+  if (configuredPqMode) return configuredPqMode;
+  if (typeof process !== "undefined" && process.env?.PQ_MODE === "mock") {
+    return "mock";
+  }
+  return "real";
+}
+function toDigestHex(digest) {
+  const bytes = typeof digest === "string" ? chunkSG74VZRL_cjs.fromHexBytes(digest) : digest;
+  if (bytes.length !== 32) {
+    throw new chunkSG74VZRL_cjs.KageSignatureError(
+      `Invalid digest length: expected 32 bytes, got ${bytes.length}`
+    );
+  }
+  return typeof digest === "string" ? digest.toLowerCase() : viem.bytesToHex(bytes);
+}
+function mockSign(digest, publicKey) {
+  const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
+  if (pkBytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
+    throw new chunkSG74VZRL_cjs.KageSignatureError(
+      `Invalid ML-DSA-87 public key length for mockSign: expected ${chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH}, got ${pkBytes.length}`
+    );
+  }
+  const digestHex = toDigestHex(digest);
+  const pubKeyHash = viem.keccak256(pkBytes);
+  const tag = viem.keccak256(
+    viem.encodeAbiParameters(
+      [{ type: "bytes32" }, { type: "bytes32" }],
+      [pubKeyHash, digestHex]
+    )
+  );
+  const bytes = new Uint8Array(chunkSG74VZRL_cjs.ML_DSA_87_SIGNATURE_LENGTH);
+  bytes.set(viem.hexToBytes(tag), 0);
+  return {
+    alg: "ML-DSA-87",
+    bytes
+  };
+}
+function mockVerify(digest, signature, publicKey) {
+  const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
+  const sigBytes = signature instanceof Uint8Array ? signature : signature.bytes;
+  if (pkBytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_SIGNATURE_LENGTH) {
+    return false;
+  }
+  let digestHex;
+  try {
+    digestHex = toDigestHex(digest);
+  } catch {
+    return false;
+  }
+  const pubKeyHash = viem.keccak256(pkBytes);
+  const expectedTag = viem.hexToBytes(
+    viem.keccak256(
+      viem.encodeAbiParameters(
+        [{ type: "bytes32" }, { type: "bytes32" }],
+        [pubKeyHash, digestHex]
+      )
+    )
+  );
+  for (let i = 0; i < 32; i++) {
+    if (sigBytes[i] !== expectedTag[i]) return false;
+  }
+  for (let i = 32; i < chunkSG74VZRL_cjs.ML_DSA_87_SIGNATURE_LENGTH; i++) {
+    if (sigBytes[i] !== 0) return false;
+  }
+  return true;
+}
 async function generateKeys() {
   const dsa = qoreGenerateDsaKeypair();
   const kem = qoreSealGenerateKeys();
   return {
     dsa: {
       publicKey: { alg: "ML-DSA-87", bytes: dsa.publicKey },
-      secretKey: { alg: "ML-DSA-87", bytes: dsa.secretKey }
+      secretKey: {
+        alg: "ML-DSA-87",
+        bytes: dsa.secretKey,
+        publicKey: dsa.publicKey
+      }
     },
     kem: {
       publicKey: { alg: "ML-KEM-1024", bytes: kem.mlkemPublicKey },
@@ -83,31 +167,46 @@ async function generateKeys() {
   };
 }
 function sign(digest, secretKey, opts) {
+  const mode = opts?.mode ?? getPqMode();
+  if (mode === "mock") {
+    const pubKey = opts?.publicKey ?? (secretKey instanceof Uint8Array ? void 0 : secretKey.publicKey);
+    if (!pubKey) {
+      throw new chunkSG74VZRL_cjs.KageSignatureError(
+        "Mock signing requires a publicKey on PqSecretKey or opts.publicKey",
+        "Pass a KeyBundle/PqSecretKey from generateKeys() or loadKeyFile()."
+      );
+    }
+    return mockSign(digest, pubKey);
+  }
   const skBytes = secretKey instanceof Uint8Array ? secretKey : secretKey.bytes;
-  if (skBytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_SECRET_KEY_LENGTH) {
-    throw new chunkCSLWAUP6_cjs.KageSignatureError(
-      `Invalid ML-DSA-87 secret key length: expected ${chunkCSLWAUP6_cjs.ML_DSA_87_SECRET_KEY_LENGTH}, got ${skBytes.length}`,
+  if (skBytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_SECRET_KEY_LENGTH) {
+    throw new chunkSG74VZRL_cjs.KageSignatureError(
+      `Invalid ML-DSA-87 secret key length: expected ${chunkSG74VZRL_cjs.ML_DSA_87_SECRET_KEY_LENGTH}, got ${skBytes.length}`,
       "Regenerate keys with `kage keygen`."
     );
   }
-  const msgBytes = typeof digest === "string" ? chunkCSLWAUP6_cjs.fromHexBytes(digest) : digest;
+  const msgBytes = typeof digest === "string" ? chunkSG74VZRL_cjs.fromHexBytes(digest) : digest;
   const sigBytes = qoreDsaSign(skBytes, msgBytes, opts);
   return {
     alg: "ML-DSA-87",
     bytes: sigBytes
   };
 }
-function verify(digest, signature, publicKey) {
+function verify(digest, signature, publicKey, opts) {
+  const mode = opts?.mode ?? getPqMode();
+  if (mode === "mock") {
+    return mockVerify(digest, signature, publicKey);
+  }
   const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
   const sigBytes = signature instanceof Uint8Array ? signature : signature.bytes;
-  if (pkBytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_SIGNATURE_LENGTH) {
+  if (pkBytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_SIGNATURE_LENGTH) {
     return false;
   }
-  const msgBytes = typeof digest === "string" ? chunkCSLWAUP6_cjs.fromHexBytes(digest) : digest;
+  const msgBytes = typeof digest === "string" ? chunkSG74VZRL_cjs.fromHexBytes(digest) : digest;
   return qoreDsaVerify(pkBytes, msgBytes, sigBytes);
 }
 async function keyStatus(address, opts) {
-  const rest = opts?.restUrl ?? chunkCSLWAUP6_cjs.DIANA_DEFAULT_REST;
+  const rest = opts?.restUrl ?? chunkSG74VZRL_cjs.DIANA_DEFAULT_REST;
   try {
     const status = await qoreFetchPqcStatus({
       rest,
@@ -116,7 +215,7 @@ async function keyStatus(address, opts) {
     });
     return status.registered ? "registered" : "not-registered";
   } catch (err) {
-    throw new chunkCSLWAUP6_cjs.KageNetworkError(
+    throw new chunkSG74VZRL_cjs.KageNetworkError(
       `Failed to check PQ key status for ${address}: ${err instanceof Error ? err.message : String(err)}`,
       "Check your network connection and REST endpoint."
     );
@@ -126,7 +225,7 @@ async function registerKey(txClient, opts) {
   return qoreEnsurePqcRegistered(txClient, opts);
 }
 async function getEvmWindowStatus(address, opts) {
-  const rest = opts?.restUrl ?? chunkCSLWAUP6_cjs.DIANA_DEFAULT_REST;
+  const rest = opts?.restUrl ?? chunkSG74VZRL_cjs.DIANA_DEFAULT_REST;
   try {
     return await qoreFetchEvmWindow({
       rest,
@@ -134,7 +233,7 @@ async function getEvmWindowStatus(address, opts) {
       fetch: opts?.fetch
     });
   } catch (err) {
-    throw new chunkCSLWAUP6_cjs.KageNetworkError(
+    throw new chunkSG74VZRL_cjs.KageNetworkError(
       `Failed to check EVM authorization window for ${address}: ${err instanceof Error ? err.message : String(err)}`,
       "Check your network connection and REST endpoint."
     );
@@ -159,38 +258,38 @@ async function ensureEvmWindow(opts) {
   return current;
 }
 function buildMandate(input) {
-  if (input.userKey.bytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
-      `userKey must be ${chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
+  if (input.userKey.bytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
+    throw new chunkSG74VZRL_cjs.KageValidationError(
+      `userKey must be ${chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
       "userKey"
     );
   }
-  if (input.agentKey.bytes.length !== chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
-      `agentKey must be ${chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
+  if (input.agentKey.bytes.length !== chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH) {
+    throw new chunkSG74VZRL_cjs.KageValidationError(
+      `agentKey must be ${chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
       "agentKey"
     );
   }
   if (!viem.isAddress(input.asset)) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError("asset must be a valid EVM address", "asset");
+    throw new chunkSG74VZRL_cjs.KageValidationError("asset must be a valid EVM address", "asset");
   }
-  if (input.recipients.length === 0 || input.recipients.length > chunkCSLWAUP6_cjs.MAX_MANDATE_RECIPIENTS) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
-      `recipients must contain 1 to ${chunkCSLWAUP6_cjs.MAX_MANDATE_RECIPIENTS} addresses`,
+  if (input.recipients.length === 0 || input.recipients.length > chunkSG74VZRL_cjs.MAX_MANDATE_RECIPIENTS) {
+    throw new chunkSG74VZRL_cjs.KageValidationError(
+      `recipients must contain 1 to ${chunkSG74VZRL_cjs.MAX_MANDATE_RECIPIENTS} addresses`,
       "recipients"
     );
   }
   const seen = /* @__PURE__ */ new Set();
   for (const recipient of input.recipients) {
     if (!viem.isAddress(recipient)) {
-      throw new chunkCSLWAUP6_cjs.KageValidationError(
+      throw new chunkSG74VZRL_cjs.KageValidationError(
         `Invalid recipient address: ${recipient}`,
         "recipients"
       );
     }
     const lower = recipient.toLowerCase();
     if (seen.has(lower)) {
-      throw new chunkCSLWAUP6_cjs.KageValidationError(
+      throw new chunkSG74VZRL_cjs.KageValidationError(
         `Duplicate recipient address: ${recipient}`,
         "recipients"
       );
@@ -198,19 +297,19 @@ function buildMandate(input) {
     seen.add(lower);
   }
   if (input.perTxCap <= 0n) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError("perTxCap must be greater than 0", "perTxCap");
+    throw new chunkSG74VZRL_cjs.KageValidationError("perTxCap must be greater than 0", "perTxCap");
   }
   if (input.totalCap <= 0n) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError("totalCap must be greater than 0", "totalCap");
+    throw new chunkSG74VZRL_cjs.KageValidationError("totalCap must be greater than 0", "totalCap");
   }
   if (input.perTxCap > input.totalCap) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
+    throw new chunkSG74VZRL_cjs.KageValidationError(
       "perTxCap cannot exceed totalCap",
       "perTxCap"
     );
   }
   if (input.expiresAt <= input.validFrom) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
+    throw new chunkSG74VZRL_cjs.KageValidationError(
       "expiresAt must be greater than validFrom",
       "expiresAt"
     );
@@ -227,11 +326,11 @@ function buildMandate(input) {
   };
 }
 function hashMandate(mandate) {
-  return chunkCSLWAUP6_cjs.encodeMandateStructHash(mandate);
+  return chunkSG74VZRL_cjs.encodeMandateStructHash(mandate);
 }
 async function signMandate(mandate, userSecretKey, domain) {
   const id = hashMandate(mandate);
-  const digest = chunkCSLWAUP6_cjs.signingDigest(id, domain);
+  const digest = chunkSG74VZRL_cjs.signingDigest(id, domain);
   const userSig = sign(digest, userSecretKey);
   return {
     ...mandate,
@@ -244,12 +343,12 @@ async function verifyMandate(signedMandate, domain) {
   if (expectedId !== signedMandate.id) {
     return false;
   }
-  const digest = chunkCSLWAUP6_cjs.signingDigest(signedMandate.id, domain);
+  const digest = chunkSG74VZRL_cjs.signingDigest(signedMandate.id, domain);
   return verify(digest, signedMandate.userSig, signedMandate.userKey);
 }
 function buildRevocation(mandateId, at) {
   if (at <= 0n) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError("revokedAt must be greater than 0", "revokedAt");
+    throw new chunkSG74VZRL_cjs.KageValidationError("revokedAt must be greater than 0", "revokedAt");
   }
   return {
     mandateId,
@@ -257,8 +356,8 @@ function buildRevocation(mandateId, at) {
   };
 }
 async function signRevocation(revocation, userSecretKey, domain) {
-  const structHash = chunkCSLWAUP6_cjs.encodeRevocationStructHash(revocation);
-  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
+  const structHash = chunkSG74VZRL_cjs.encodeRevocationStructHash(revocation);
+  const digest = chunkSG74VZRL_cjs.signingDigest(structHash, domain);
   const userSig = sign(digest, userSecretKey);
   return {
     ...revocation,
@@ -266,19 +365,19 @@ async function signRevocation(revocation, userSecretKey, domain) {
   };
 }
 async function verifyRevocation(signedRevocation, mandate, domain) {
-  const structHash = chunkCSLWAUP6_cjs.encodeRevocationStructHash(signedRevocation);
-  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
+  const structHash = chunkSG74VZRL_cjs.encodeRevocationStructHash(signedRevocation);
+  const digest = chunkSG74VZRL_cjs.signingDigest(structHash, domain);
   return verify(digest, signedRevocation.userSig, mandate.userKey);
 }
 function nextLeaf(prev, mandate, params) {
   if (!viem.isAddress(params.recipient)) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
+    throw new chunkSG74VZRL_cjs.KageValidationError(
       `Invalid recipient address: ${params.recipient}`,
       "recipient"
     );
   }
   if (params.amount <= 0n) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError("amount must be greater than 0", "amount");
+    throw new chunkSG74VZRL_cjs.KageValidationError("amount must be greater than 0", "amount");
   }
   const mandateId = "id" in mandate ? mandate.id : hashMandate(mandate);
   if (prev === null) {
@@ -288,7 +387,7 @@ function nextLeaf(prev, mandate, params) {
       recipient: params.recipient,
       amount: params.amount,
       spentAfter: params.amount,
-      prevLeafHash: chunkCSLWAUP6_cjs.ZERO_BYTES32,
+      prevLeafHash: chunkSG74VZRL_cjs.ZERO_BYTES32,
       taskRef: params.taskRef
     };
   }
@@ -303,13 +402,13 @@ function nextLeaf(prev, mandate, params) {
   };
 }
 function hashLeaf(leaf) {
-  return chunkCSLWAUP6_cjs.encodeLeafStructHash(leaf);
+  return chunkSG74VZRL_cjs.encodeLeafStructHash(leaf);
 }
 async function signLeaf(leaf, agentSecretKey, domain) {
   const structHash = hashLeaf(leaf);
-  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
+  const digest = chunkSG74VZRL_cjs.signingDigest(structHash, domain);
   const agentSig = sign(digest, agentSecretKey);
-  const hash = chunkCSLWAUP6_cjs.encodeSignedLeafHash(leaf, agentSig);
+  const hash = chunkSG74VZRL_cjs.encodeSignedLeafHash(leaf, agentSig);
   return {
     ...leaf,
     agentSig,
@@ -317,12 +416,12 @@ async function signLeaf(leaf, agentSecretKey, domain) {
   };
 }
 function verifyLeafSig(leaf, agentKey, domain) {
-  const expectedHash = chunkCSLWAUP6_cjs.encodeSignedLeafHash(leaf, leaf.agentSig);
+  const expectedHash = chunkSG74VZRL_cjs.encodeSignedLeafHash(leaf, leaf.agentSig);
   if (expectedHash !== leaf.hash) {
     return false;
   }
   const structHash = hashLeaf(leaf);
-  const digest = chunkCSLWAUP6_cjs.signingDigest(structHash, domain);
+  const digest = chunkSG74VZRL_cjs.signingDigest(structHash, domain);
   return verify(digest, leaf.agentSig, agentKey);
 }
 function hashPair(a, b) {
@@ -332,9 +431,9 @@ function buildTree(leafHashes) {
   if (leafHashes.length === 0) {
     return {
       leaves: [],
-      root: chunkCSLWAUP6_cjs.ZERO_BYTES32,
+      root: chunkSG74VZRL_cjs.ZERO_BYTES32,
       proof() {
-        throw new chunkCSLWAUP6_cjs.KageValidationError("Cannot build proof for empty tree", "index");
+        throw new chunkSG74VZRL_cjs.KageValidationError("Cannot build proof for empty tree", "index");
       }
     };
   }
@@ -359,7 +458,7 @@ function buildTree(leafHashes) {
     root,
     proof(index) {
       if (index < 0 || index >= leafHashes.length || !Number.isInteger(index)) {
-        throw new chunkCSLWAUP6_cjs.KageValidationError(
+        throw new chunkSG74VZRL_cjs.KageValidationError(
           `Leaf index ${index} out of bounds (0..${leafHashes.length - 1})`,
           "index"
         );
@@ -390,16 +489,16 @@ function verifyProof(leafHash, proof, root) {
 // src/batch.ts
 function buildBatch(input) {
   if (input.batchNo <= 0n) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError("batchNo must be greater than 0", "batchNo");
+    throw new chunkSG74VZRL_cjs.KageValidationError("batchNo must be greater than 0", "batchNo");
   }
   if (input.leaves.length === 0) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
+    throw new chunkSG74VZRL_cjs.KageValidationError(
       "A batch must contain at least one leaf",
       "leaves"
     );
   }
   if (input.submittedAt <= 0n) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
+    throw new chunkSG74VZRL_cjs.KageValidationError(
       "submittedAt must be greater than 0",
       "submittedAt"
     );
@@ -407,7 +506,7 @@ function buildBatch(input) {
   const tree = buildTree(input.leaves.map((l) => l.hash));
   return {
     batchNo: input.batchNo,
-    prevHeaderHash: input.prevHeaderHash ?? chunkCSLWAUP6_cjs.ZERO_BYTES32,
+    prevHeaderHash: input.prevHeaderHash ?? chunkSG74VZRL_cjs.ZERO_BYTES32,
     actionRoot: tree.root,
     leafCount: input.leaves.length,
     ciphertextHash: input.ciphertextHash,
@@ -415,11 +514,11 @@ function buildBatch(input) {
   };
 }
 function hashHeader(header) {
-  return chunkCSLWAUP6_cjs.encodeBatchHeaderStructHash(header);
+  return chunkSG74VZRL_cjs.encodeBatchHeaderStructHash(header);
 }
 async function signBatch(header, leaves, operatorSecretKey, domain) {
   const headerHash = hashHeader(header);
-  const digest = chunkCSLWAUP6_cjs.signingDigest(headerHash, domain);
+  const digest = chunkSG74VZRL_cjs.signingDigest(headerHash, domain);
   const operatorSig = sign(digest, operatorSecretKey);
   return {
     header,
@@ -433,7 +532,7 @@ function verifyBatchSig(batch, operatorKey, domain) {
   if (expectedHash !== batch.headerHash) {
     return false;
   }
-  const digest = chunkCSLWAUP6_cjs.signingDigest(batch.headerHash, domain);
+  const digest = chunkSG74VZRL_cjs.signingDigest(batch.headerHash, domain);
   return verify(digest, batch.operatorSig, operatorKey);
 }
 
@@ -453,7 +552,7 @@ function checkV4(leaf, mandate) {
 }
 function checkV5(prev, leaf) {
   if (prev === null) {
-    return leaf.seq === 1n && leaf.spentAfter === leaf.amount && leaf.prevLeafHash.toLowerCase() === chunkCSLWAUP6_cjs.ZERO_BYTES32.toLowerCase();
+    return leaf.seq === 1n && leaf.spentAfter === leaf.amount && leaf.prevLeafHash.toLowerCase() === chunkSG74VZRL_cjs.ZERO_BYTES32.toLowerCase();
   }
   return leaf.seq === prev.seq + 1n && leaf.spentAfter === prev.spentAfter + leaf.amount && leaf.prevLeafHash.toLowerCase() === prev.hash.toLowerCase();
 }
@@ -578,19 +677,19 @@ var textEncoder = new TextEncoder();
 var textDecoder = new TextDecoder();
 async function sealFor(members, plaintext, aad, opts) {
   if (members.length === 0) {
-    throw new chunkCSLWAUP6_cjs.KageSealError("At least one member KEM public key is required");
+    throw new chunkSG74VZRL_cjs.KageSealError("At least one member KEM public key is required");
   }
   for (const m of members) {
-    if (m.bytes.length !== chunkCSLWAUP6_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH) {
-      throw new chunkCSLWAUP6_cjs.KageSealError(
-        `Invalid ML-KEM-1024 public key length: expected ${chunkCSLWAUP6_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH}, got ${m.bytes.length}`
+    if (m.bytes.length !== chunkSG74VZRL_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH) {
+      throw new chunkSG74VZRL_cjs.KageSealError(
+        `Invalid ML-KEM-1024 public key length: expected ${chunkSG74VZRL_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH}, got ${m.bytes.length}`
       );
     }
   }
   try {
     const bytes = qoreSealEncrypt({
-      chainId: opts?.chainId ?? chunkCSLWAUP6_cjs.DIANA_COSMOS_CHAIN_ID,
-      purpose: opts?.purpose ?? chunkCSLWAUP6_cjs.QORESEA_PURPOSE_BATCH,
+      chainId: opts?.chainId ?? chunkSG74VZRL_cjs.DIANA_COSMOS_CHAIN_ID,
+      purpose: opts?.purpose ?? chunkSG74VZRL_cjs.QORESEA_PURPOSE_BATCH,
       recipients: members.map((m) => ({ mlkemPublicKey: m.bytes })),
       plaintext,
       aad
@@ -601,7 +700,7 @@ async function sealFor(members, plaintext, aad, opts) {
       bytes
     };
   } catch (err) {
-    throw new chunkCSLWAUP6_cjs.KageSealError(
+    throw new chunkSG74VZRL_cjs.KageSealError(
       `Failed to seal payload: ${err instanceof Error ? err.message : String(err)}`
     );
   }
@@ -610,15 +709,15 @@ async function openEnvelope(env, memberSecretKey, aad, opts) {
   const envBytes = env instanceof Uint8Array ? env : env.bytes;
   const skBytes = memberSecretKey instanceof Uint8Array ? memberSecretKey : memberSecretKey.bytes;
   const pkBytes = memberSecretKey instanceof Uint8Array ? void 0 : memberSecretKey.publicKey;
-  if (skBytes.length !== chunkCSLWAUP6_cjs.ML_KEM_1024_SECRET_KEY_LENGTH) {
-    throw new chunkCSLWAUP6_cjs.KageSealError(
-      `Invalid ML-KEM-1024 secret key length: expected ${chunkCSLWAUP6_cjs.ML_KEM_1024_SECRET_KEY_LENGTH}, got ${skBytes.length}`
+  if (skBytes.length !== chunkSG74VZRL_cjs.ML_KEM_1024_SECRET_KEY_LENGTH) {
+    throw new chunkSG74VZRL_cjs.KageSealError(
+      `Invalid ML-KEM-1024 secret key length: expected ${chunkSG74VZRL_cjs.ML_KEM_1024_SECRET_KEY_LENGTH}, got ${skBytes.length}`
     );
   }
   try {
     return qoreSealDecrypt({
-      chainId: opts?.chainId ?? chunkCSLWAUP6_cjs.DIANA_COSMOS_CHAIN_ID,
-      purpose: opts?.purpose ?? chunkCSLWAUP6_cjs.QORESEA_PURPOSE_BATCH,
+      chainId: opts?.chainId ?? chunkSG74VZRL_cjs.DIANA_COSMOS_CHAIN_ID,
+      purpose: opts?.purpose ?? chunkSG74VZRL_cjs.QORESEA_PURPOSE_BATCH,
       envelope: envBytes,
       mlkemSecretKey: skBytes,
       mlkemPublicKey: pkBytes,
@@ -626,27 +725,63 @@ async function openEnvelope(env, memberSecretKey, aad, opts) {
     });
   } catch (err) {
     if (qoreseal.isQoreSealError(err)) {
-      throw new chunkCSLWAUP6_cjs.KageSealError(`Cannot open sealed envelope: ${err.message}`);
+      throw new chunkSG74VZRL_cjs.KageSealError(`Cannot open sealed envelope: ${err.message}`);
     }
-    throw new chunkCSLWAUP6_cjs.KageSealError(
+    throw new chunkSG74VZRL_cjs.KageSealError(
       `Cannot open sealed envelope: ${err instanceof Error ? err.message : String(err)}`
     );
   }
 }
 async function sealTask(text, agentKemKey, aad = new Uint8Array(0)) {
   return sealFor([agentKemKey], textEncoder.encode(text), aad, {
-    purpose: chunkCSLWAUP6_cjs.QORESEA_PURPOSE_TASK
+    purpose: chunkSG74VZRL_cjs.QORESEA_PURPOSE_TASK
   });
 }
 async function openTask(env, agentKemSecretKey, aad = new Uint8Array(0)) {
   const plain = await openEnvelope(env, agentKemSecretKey, aad, {
-    purpose: chunkCSLWAUP6_cjs.QORESEA_PURPOSE_TASK
+    purpose: chunkSG74VZRL_cjs.QORESEA_PURPOSE_TASK
   });
   return textDecoder.decode(plain);
 }
 function ciphertextHash(env) {
   const bytes = env instanceof Uint8Array ? env : env.bytes;
   return viem.keccak256(bytes);
+}
+async function fetchKemPublicKey(address, opts) {
+  const rest = opts?.restUrl ?? chunkSG74VZRL_cjs.DIANA_DEFAULT_REST;
+  try {
+    const res = await qoreFetchKemKey({
+      rest,
+      address,
+      fetch: opts?.fetch
+    });
+    if (!res.found || !res.key) return null;
+    const rawKey = res.key;
+    let bytes;
+    if (rawKey.mlkemPublicKey instanceof Uint8Array) {
+      bytes = rawKey.mlkemPublicKey;
+    } else if (typeof rawKey.mlkemPublicKey === "string") {
+      bytes = chunkSG74VZRL_cjs.parseBytesField(rawKey.mlkemPublicKey);
+    } else if (rawKey.publicKey instanceof Uint8Array) {
+      bytes = rawKey.publicKey;
+    } else if (typeof rawKey.publicKey === "string") {
+      bytes = chunkSG74VZRL_cjs.parseBytesField(rawKey.publicKey);
+    } else if (typeof rawKey.public_key === "string") {
+      bytes = Uint8Array.from(Buffer.from(rawKey.public_key, "base64"));
+    }
+    if (!bytes || bytes.length !== chunkSG74VZRL_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH) {
+      return null;
+    }
+    return {
+      alg: "ML-KEM-1024",
+      bytes
+    };
+  } catch (err) {
+    throw new chunkSG74VZRL_cjs.KageNetworkError(
+      `Failed to resolve ML-KEM-1024 key for ${address}: ${err instanceof Error ? err.message : String(err)}`,
+      "Check KAGE_REST_URL or register the KEM key via QoreSeal."
+    );
+  }
 }
 
 // src/abi/KageSettlement.ts
@@ -818,6 +953,27 @@ var KageSettlementAbi = [
     stateMutability: "view"
   },
   {
+    type: "function",
+    name: "latestBatchNo",
+    inputs: [],
+    outputs: [{ name: "", type: "uint64" }],
+    stateMutability: "view"
+  },
+  {
+    type: "function",
+    name: "minBond",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view"
+  },
+  {
+    type: "function",
+    name: "operatorBond",
+    inputs: [{ name: "operator", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view"
+  },
+  {
     type: "event",
     name: "MandateRegistered",
     inputs: [
@@ -849,6 +1005,24 @@ var KageSettlementAbi = [
       { name: "headerHash", type: "bytes32", indexed: true },
       { name: "actionRoot", type: "bytes32", indexed: false },
       { name: "ciphertextHash", type: "bytes32", indexed: false }
+    ]
+  },
+  {
+    type: "event",
+    name: "CiphertextPosted",
+    inputs: [
+      { name: "batchNo", type: "uint64", indexed: true },
+      { name: "ciphertextHash", type: "bytes32", indexed: false },
+      { name: "ciphertext", type: "bytes", indexed: false }
+    ]
+  },
+  {
+    type: "event",
+    name: "BatchRejected",
+    inputs: [
+      { name: "batchNo", type: "uint64", indexed: true },
+      { name: "violationCode", type: "uint8", indexed: false },
+      { name: "leafIndex", type: "uint32", indexed: false }
     ]
   },
   {
@@ -890,6 +1064,31 @@ var KageSettlementAbi = [
 ];
 
 // src/chain.ts
+var SUBMIT_BATCH_WITH_CIPHERTEXT_ABI = [
+  {
+    type: "function",
+    name: "submitBatch",
+    inputs: [
+      {
+        name: "header",
+        type: "tuple",
+        components: [
+          { name: "batchNo", type: "uint64" },
+          { name: "prevHeaderHash", type: "bytes32" },
+          { name: "actionRoot", type: "bytes32" },
+          { name: "leafCount", type: "uint32" },
+          { name: "ciphertextHash", type: "bytes32" },
+          { name: "submittedAt", type: "uint64" }
+        ]
+      },
+      { name: "operatorKey", type: "bytes" },
+      { name: "operatorSig", type: "bytes" },
+      { name: "ciphertext", type: "bytes" }
+    ],
+    outputs: [{ name: "headerHash", type: "bytes32" }],
+    stateMutability: "nonpayable"
+  }
+];
 var VIOLATION_CODE_TO_UINT8 = {
   V1: 1,
   V2: 2,
@@ -918,7 +1117,7 @@ function encodeLeafBytes(leaf) {
       leaf.spentAfter,
       leaf.prevLeafHash,
       leaf.taskRef,
-      chunkCSLWAUP6_cjs.toHexBytes(leaf.agentSig.bytes)
+      chunkSG74VZRL_cjs.toHexBytes(leaf.agentSig.bytes)
     ]
   );
 }
@@ -935,14 +1134,14 @@ function decodeRevertReason(err) {
   return err instanceof Error ? err.message : String(err);
 }
 function explorerTx(hash) {
-  return qoreExplorerTxUrl(chunkCSLWAUP6_cjs.EXPLORER_BASE_URL, hash);
+  return qoreExplorerTxUrl(chunkSG74VZRL_cjs.EXPLORER_BASE_URL, hash);
 }
 function explorerAddress(addr) {
-  return qoreExplorerAddressUrl(chunkCSLWAUP6_cjs.EXPLORER_BASE_URL, addr);
+  return qoreExplorerAddressUrl(chunkSG74VZRL_cjs.EXPLORER_BASE_URL, addr);
 }
 function createKageClient(config) {
-  const chainId = config.chainId ?? chunkCSLWAUP6_cjs.DIANA_CHAIN_ID;
-  const rpcUrl = config.rpcUrl ?? chunkCSLWAUP6_cjs.DIANA_DEFAULT_EVM_RPC;
+  const chainId = config.chainId ?? chunkSG74VZRL_cjs.DIANA_CHAIN_ID;
+  const rpcUrl = config.rpcUrl ?? chunkSG74VZRL_cjs.DIANA_DEFAULT_EVM_RPC;
   const settlementAddress = config.settlementAddress;
   const chain = viem.defineChain({
     id: chainId,
@@ -950,7 +1149,7 @@ function createKageClient(config) {
     nativeCurrency: { name: "QOR", symbol: "QOR", decimals: 18 },
     rpcUrls: { default: { http: [rpcUrl] } },
     blockExplorers: {
-      default: { name: "Qore Explorer", url: chunkCSLWAUP6_cjs.EXPLORER_BASE_URL }
+      default: { name: "Qore Explorer", url: chunkSG74VZRL_cjs.EXPLORER_BASE_URL }
     }
   });
   const publicClient = viem.createPublicClient({
@@ -964,23 +1163,25 @@ function createKageClient(config) {
   }) : null;
   function requireWallet() {
     if (!walletClient || !config.account) {
-      throw new chunkCSLWAUP6_cjs.NotReadyError(
+      throw new chunkSG74VZRL_cjs.NotReadyError(
         "No signer account configured on KageClient",
         "Pass `account` to createKageClient() or provide a key file."
       );
     }
     return { wallet: walletClient, account: config.account };
   }
-  async function execWrite(fnName, args, value) {
+  async function execWrite(fnName, args, value, txOpts, abiOverride) {
     const { wallet, account } = requireWallet();
     try {
       const { request } = await publicClient.simulateContract({
         address: settlementAddress,
-        abi: KageSettlementAbi,
+        abi: abiOverride ?? KageSettlementAbi,
         functionName: fnName,
         args,
         account,
-        value
+        value,
+        gasPrice: txOpts?.gasPrice,
+        nonce: txOpts?.nonce
       });
       const hash = await wallet.writeContract(request);
       return {
@@ -991,7 +1192,7 @@ function createKageClient(config) {
               hash
             });
             if (receipt.status === "reverted") {
-              throw new chunkCSLWAUP6_cjs.KageTxError(`Transaction ${hash} reverted`, {
+              throw new chunkSG74VZRL_cjs.KageTxError(`Transaction ${hash} reverted`, {
                 txHash: hash,
                 reason: "reverted"
               });
@@ -1002,8 +1203,8 @@ function createKageClient(config) {
               status: receipt.status
             };
           } catch (err) {
-            if (err instanceof chunkCSLWAUP6_cjs.KageTxError) throw err;
-            throw new chunkCSLWAUP6_cjs.KageTxError(
+            if (err instanceof chunkSG74VZRL_cjs.KageTxError) throw err;
+            throw new chunkSG74VZRL_cjs.KageTxError(
               `Transaction ${hash} failed: ${decodeRevertReason(err)}`,
               { txHash: hash, reason: decodeRevertReason(err) }
             );
@@ -1011,8 +1212,8 @@ function createKageClient(config) {
         }
       };
     } catch (err) {
-      if (err instanceof chunkCSLWAUP6_cjs.KageTxError) throw err;
-      throw new chunkCSLWAUP6_cjs.KageTxError(
+      if (err instanceof chunkSG74VZRL_cjs.KageTxError) throw err;
+      throw new chunkSG74VZRL_cjs.KageTxError(
         `Contract call ${fnName} failed: ${decodeRevertReason(err)}`,
         { reason: decodeRevertReason(err) }
       );
@@ -1056,11 +1257,244 @@ function createKageClient(config) {
         functionName: "challengeWindow"
       });
     },
+    async getHead() {
+      try {
+        const latest = await publicClient.readContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "latestBatchNo"
+        });
+        if (latest === 0n) {
+          return { batchNo: 0n, headerHash: chunkSG74VZRL_cjs.ZERO_BYTES32 };
+        }
+        const b = await this.getBatch(latest);
+        return { batchNo: b.batchNo, headerHash: b.headerHash };
+      } catch {
+        const latestBlock = await publicClient.getBlockNumber();
+        const logs = await publicClient.getLogs({
+          address: settlementAddress,
+          fromBlock: 0n,
+          toBlock: latestBlock
+        });
+        const parsed = viem.parseEventLogs({
+          abi: KageSettlementAbi,
+          logs
+        });
+        let maxNo = 0n;
+        let maxHash = chunkSG74VZRL_cjs.ZERO_BYTES32;
+        for (const ev of parsed) {
+          if (ev.eventName === "BatchSubmitted" && ev.args.batchNo > maxNo) {
+            maxNo = ev.args.batchNo;
+            maxHash = ev.args.headerHash;
+          }
+        }
+        return { batchNo: maxNo, headerHash: maxHash };
+      }
+    },
+    async getOperatorBond(operator) {
+      let minBond = 20n * 10n ** 18n;
+      try {
+        minBond = await publicClient.readContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "minBond"
+        });
+      } catch {
+      }
+      try {
+        const bond = await publicClient.readContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "operatorBond",
+          args: [operator]
+        });
+        return { bond, minBond };
+      } catch {
+        return { bond: 0n, minBond };
+      }
+    },
+    async getBatchCiphertext(batchNo, opts) {
+      const toBlock = opts?.toBlock ?? await publicClient.getBlockNumber();
+      const fromBlock = opts?.fromBlock ?? 0n;
+      const logs = await publicClient.getLogs({
+        address: settlementAddress,
+        fromBlock,
+        toBlock
+      });
+      const parsed = viem.parseEventLogs({
+        abi: KageSettlementAbi,
+        logs
+      });
+      for (const ev of parsed) {
+        if (ev.eventName === "CiphertextPosted" && ev.args.batchNo === batchNo) {
+          return chunkSG74VZRL_cjs.parseBytesField(ev.args.ciphertext);
+        }
+      }
+      for (const ev of parsed) {
+        if (ev.eventName === "BatchSubmitted" && ev.args.batchNo === batchNo && ev.transactionHash) {
+          const tx = await publicClient.getTransaction({
+            hash: ev.transactionHash
+          });
+          try {
+            const decoded = viem.decodeFunctionData({
+              abi: SUBMIT_BATCH_WITH_CIPHERTEXT_ABI,
+              data: tx.input
+            });
+            if (decoded.functionName === "submitBatch") {
+              const ct = decoded.args[3];
+              return chunkSG74VZRL_cjs.parseBytesField(ct);
+            }
+          } catch {
+          }
+        }
+      }
+      return null;
+    },
+    async scanEvents(opts) {
+      const endBlock = opts.toBlock ?? await publicClient.getBlockNumber();
+      const chunkSize = opts.chunkSize ?? 2000n;
+      const out = [];
+      if (opts.fromBlock > endBlock) {
+        return out;
+      }
+      for (let start = opts.fromBlock; start <= endBlock; start += chunkSize) {
+        const stop = start + chunkSize - 1n < endBlock ? start + chunkSize - 1n : endBlock;
+        const logs = await publicClient.getLogs({
+          address: settlementAddress,
+          fromBlock: start,
+          toBlock: stop
+        });
+        const parsed = viem.parseEventLogs({
+          abi: KageSettlementAbi,
+          logs
+        });
+        for (const ev of parsed) {
+          const base = {
+            blockNumber: ev.blockNumber ?? 0n,
+            logIndex: Number(ev.logIndex ?? 0),
+            txHash: ev.transactionHash ?? chunkSG74VZRL_cjs.ZERO_BYTES32
+          };
+          if (ev.eventName === "MandateRegistered") {
+            out.push({
+              ...base,
+              eventName: "MandateRegistered",
+              mandateId: ev.args.mandateId,
+              asset: ev.args.asset
+            });
+          } else if (ev.eventName === "MandateRevoked") {
+            out.push({
+              ...base,
+              eventName: "MandateRevoked",
+              mandateId: ev.args.mandateId,
+              revokedAt: ev.args.revokedAt
+            });
+          } else if (ev.eventName === "OperatorBonded") {
+            out.push({
+              ...base,
+              eventName: "OperatorBonded",
+              operator: ev.args.operator,
+              amount: ev.args.amount
+            });
+          } else if (ev.eventName === "BatchSubmitted") {
+            out.push({
+              ...base,
+              eventName: "BatchSubmitted",
+              batchNo: ev.args.batchNo,
+              headerHash: ev.args.headerHash,
+              actionRoot: ev.args.actionRoot,
+              ciphertextHash: ev.args.ciphertextHash
+            });
+          } else if (ev.eventName === "CiphertextPosted") {
+            out.push({
+              ...base,
+              eventName: "CiphertextPosted",
+              batchNo: ev.args.batchNo,
+              ciphertextHash: ev.args.ciphertextHash,
+              ciphertext: ev.args.ciphertext
+            });
+          } else if (ev.eventName === "BatchRejected" || ev.eventName === "BatchChallenged") {
+            out.push({
+              ...base,
+              eventName: ev.eventName,
+              batchNo: ev.args.batchNo,
+              violationCode: ev.args.violationCode,
+              leafIndex: ev.args.leafIndex
+            });
+          } else if (ev.eventName === "OperatorSlashed") {
+            out.push({
+              ...base,
+              eventName: "OperatorSlashed",
+              operator: ev.args.operator,
+              batchNo: ev.args.batchNo,
+              amount: ev.args.amount
+            });
+          } else if (ev.eventName === "BatchFinalized") {
+            out.push({
+              ...base,
+              eventName: "BatchFinalized",
+              batchNo: ev.args.batchNo,
+              headerHash: ev.args.headerHash
+            });
+          } else if (ev.eventName === "Withdrawn") {
+            out.push({
+              ...base,
+              eventName: "Withdrawn",
+              batchNo: ev.args.batchNo,
+              leafHash: ev.args.leafHash,
+              recipient: ev.args.recipient,
+              amount: ev.args.amount
+            });
+          }
+        }
+      }
+      out.sort((a, b) => {
+        if (a.blockNumber !== b.blockNumber) {
+          return a.blockNumber < b.blockNumber ? -1 : 1;
+        }
+        return a.logIndex - b.logIndex;
+      });
+      return out;
+    },
+    async dryRunChallenge(args) {
+      try {
+        await publicClient.simulateContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "challengeViolation",
+          args: [
+            args.batchNo,
+            VIOLATION_CODE_TO_UINT8[args.violationCode],
+            args.leafIndex,
+            encodeLeafBytes(args.leaf),
+            args.proof,
+            args.secondLeaf ? encodeLeafBytes(args.secondLeaf) : "0x",
+            args.secondProof ?? []
+          ],
+          account: config.account
+        });
+        return { ok: true };
+      } catch (err) {
+        let errorName;
+        if (err instanceof viem.BaseError) {
+          const revertErr = err.walk(
+            (e) => e instanceof viem.ContractFunctionRevertedError
+          );
+          if (revertErr instanceof viem.ContractFunctionRevertedError) {
+            errorName = revertErr.data?.errorName;
+          }
+        }
+        return {
+          ok: false,
+          errorName,
+          reason: decodeRevertReason(err)
+        };
+      }
+    },
     async registerMandate(mandate) {
       return execWrite("registerMandate", [
         {
-          userKey: chunkCSLWAUP6_cjs.toHexBytes(mandate.userKey.bytes),
-          agentKey: chunkCSLWAUP6_cjs.toHexBytes(mandate.agentKey.bytes),
+          userKey: chunkSG74VZRL_cjs.toHexBytes(mandate.userKey.bytes),
+          agentKey: chunkSG74VZRL_cjs.toHexBytes(mandate.agentKey.bytes),
           asset: mandate.asset,
           recipients: mandate.recipients,
           perTxCap: mandate.perTxCap,
@@ -1068,53 +1502,88 @@ function createKageClient(config) {
           validFrom: mandate.validFrom,
           expiresAt: mandate.expiresAt
         },
-        chunkCSLWAUP6_cjs.toHexBytes(mandate.userSig.bytes)
+        chunkSG74VZRL_cjs.toHexBytes(mandate.userSig.bytes)
       ]);
     },
     async revokeMandate(revocation) {
       return execWrite("revokeMandate", [
         revocation.mandateId,
         revocation.revokedAt,
-        chunkCSLWAUP6_cjs.toHexBytes(revocation.userSig.bytes)
+        chunkSG74VZRL_cjs.toHexBytes(revocation.userSig.bytes)
       ]);
     },
     async bondOperator(amountWei) {
       return execWrite("bondOperator", [], amountWei);
     },
-    async submitBatch(batch) {
-      return execWrite("submitBatch", [
-        {
-          batchNo: batch.header.batchNo,
-          prevHeaderHash: batch.header.prevHeaderHash,
-          actionRoot: batch.header.actionRoot,
-          leafCount: batch.header.leafCount,
-          ciphertextHash: batch.header.ciphertextHash,
-          submittedAt: batch.header.submittedAt
-        },
-        chunkCSLWAUP6_cjs.toHexBytes(batch.operatorSig.bytes)
-      ]);
+    async submitBatch(batch, opts) {
+      const headerArg = {
+        batchNo: batch.header.batchNo,
+        prevHeaderHash: batch.header.prevHeaderHash,
+        actionRoot: batch.header.actionRoot,
+        leafCount: batch.header.leafCount,
+        ciphertextHash: batch.header.ciphertextHash,
+        submittedAt: batch.header.submittedAt
+      };
+      if (opts?.operatorKey && opts?.ciphertext) {
+        try {
+          return await execWrite(
+            "submitBatch",
+            [
+              headerArg,
+              chunkSG74VZRL_cjs.toHexBytes(opts.operatorKey.bytes),
+              chunkSG74VZRL_cjs.toHexBytes(batch.operatorSig.bytes),
+              chunkSG74VZRL_cjs.toHexBytes(opts.ciphertext)
+            ],
+            void 0,
+            opts,
+            SUBMIT_BATCH_WITH_CIPHERTEXT_ABI
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes("does not exist") || msg.includes("unrecognized") || msg.includes("selector")) {
+            return execWrite(
+              "submitBatch",
+              [headerArg, chunkSG74VZRL_cjs.toHexBytes(batch.operatorSig.bytes)],
+              void 0,
+              opts
+            );
+          }
+          throw err;
+        }
+      }
+      return execWrite(
+        "submitBatch",
+        [headerArg, chunkSG74VZRL_cjs.toHexBytes(batch.operatorSig.bytes)],
+        void 0,
+        opts
+      );
     },
-    async challengeViolation(args) {
-      return execWrite("challengeViolation", [
-        args.batchNo,
-        VIOLATION_CODE_TO_UINT8[args.violationCode],
-        args.leafIndex,
-        encodeLeafBytes(args.leaf),
-        args.proof,
-        args.secondLeaf ? encodeLeafBytes(args.secondLeaf) : "0x",
-        args.secondProof ?? []
-      ]);
+    async challengeViolation(args, txOpts) {
+      return execWrite(
+        "challengeViolation",
+        [
+          args.batchNo,
+          VIOLATION_CODE_TO_UINT8[args.violationCode],
+          args.leafIndex,
+          encodeLeafBytes(args.leaf),
+          args.proof,
+          args.secondLeaf ? encodeLeafBytes(args.secondLeaf) : "0x",
+          args.secondProof ?? []
+        ],
+        void 0,
+        txOpts
+      );
     },
-    async finalize(batchNo) {
-      return execWrite("finalize", [batchNo]);
+    async finalize(batchNo, txOpts) {
+      return execWrite("finalize", [batchNo], void 0, txOpts);
     },
-    async withdraw(batchNo, leafIndex, leaf, proof) {
-      return execWrite("withdraw", [
-        batchNo,
-        leafIndex,
-        encodeLeafBytes(leaf),
-        proof
-      ]);
+    async withdraw(batchNo, leafIndex, leaf, proof, txOpts) {
+      return execWrite(
+        "withdraw",
+        [batchNo, leafIndex, encodeLeafBytes(leaf), proof],
+        void 0,
+        txOpts
+      );
     },
     async reclaim(mandateId) {
       return execWrite("reclaim", [mandateId]);
@@ -1147,27 +1616,29 @@ function createKageClient(config) {
         );
       }
       if (callbacks.onChallenged) {
-        unwatchers.push(
-          publicClient.watchContractEvent({
-            address: settlementAddress,
-            abi: KageSettlementAbi,
-            eventName: "BatchChallenged",
-            pollingInterval,
-            onLogs(logs) {
-              for (const log of logs) {
-                const args = log.args;
-                if (args.batchNo !== void 0 && args.violationCode !== void 0 && args.leafIndex !== void 0) {
-                  callbacks.onChallenged?.({
-                    batchNo: args.batchNo,
-                    violationCode: args.violationCode,
-                    leafIndex: args.leafIndex,
-                    txHash: log.transactionHash
-                  });
+        for (const eventName of ["BatchChallenged", "BatchRejected"]) {
+          unwatchers.push(
+            publicClient.watchContractEvent({
+              address: settlementAddress,
+              abi: KageSettlementAbi,
+              eventName,
+              pollingInterval,
+              onLogs(logs) {
+                for (const log of logs) {
+                  const args = log.args;
+                  if (args.batchNo !== void 0 && args.violationCode !== void 0 && args.leafIndex !== void 0) {
+                    callbacks.onChallenged?.({
+                      batchNo: args.batchNo,
+                      violationCode: args.violationCode,
+                      leafIndex: args.leafIndex,
+                      txHash: log.transactionHash
+                    });
+                  }
                 }
               }
-            }
-          })
-        );
+            })
+          );
+        }
       }
       if (callbacks.onSlashed) {
         unwatchers.push(
@@ -1262,7 +1733,7 @@ function buildReceipt(taskRef, batch, txs) {
       finalize: txs.finalize,
       withdrawals: [...txs.withdrawals]
     },
-    checks: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
+    checks: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
       id: idx + 1,
       label,
       ok: null
@@ -1270,7 +1741,7 @@ function buildReceipt(taskRef, batch, txs) {
   };
 }
 async function verifyReceipt(receipt, client, opts = {}) {
-  const checks = chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
+  const checks = chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS.map((label, idx) => ({
     id: idx + 1,
     label,
     ok: null
@@ -1289,7 +1760,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
       ok = await verifyMandate(opts.mandate);
       detail = ok ? "ML-DSA-87 mandate signature verified" : "Mandate ML-DSA-87 signature invalid";
     } else if (ok && onChainMandate) {
-      const keyBytes = chunkCSLWAUP6_cjs.fromHexBytes(onChainMandate.userKey);
+      const keyBytes = chunkSG74VZRL_cjs.fromHexBytes(onChainMandate.userKey);
       if (keyBytes.length === 0) {
         ok = false;
         detail = "Mandate userKey is empty";
@@ -1297,7 +1768,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 1,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[0],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[0],
       ok,
       detail,
       txHash: receipt.txHashes.mandate
@@ -1305,7 +1776,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 1,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[0],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[0],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.mandate
@@ -1323,7 +1794,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 2,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[1],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[1],
       ok,
       detail,
       txHash: receipt.txHashes.batch
@@ -1331,7 +1802,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 2,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[1],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[1],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.batch
@@ -1356,14 +1827,14 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 3,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[2],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[2],
       ok,
       detail
     });
   } catch (err) {
     emit({
       id: 3,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[2],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[2],
       ok: false,
       detail: err instanceof Error ? err.message : String(err)
     });
@@ -1383,14 +1854,14 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 4,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[3],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[3],
       ok,
       detail
     });
   } catch (err) {
     emit({
       id: 4,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[3],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[3],
       ok: false,
       detail: err instanceof Error ? err.message : String(err)
     });
@@ -1413,14 +1884,14 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 5,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[4],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[4],
       ok,
       detail
     });
   } catch (err) {
     emit({
       id: 5,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[4],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[4],
       ok: false,
       detail: err instanceof Error ? err.message : String(err)
     });
@@ -1434,7 +1905,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     }
     emit({
       id: 6,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[5],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[5],
       ok,
       detail,
       txHash: receipt.txHashes.finalize
@@ -1442,7 +1913,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 6,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[5],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[5],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.finalize
@@ -1452,7 +1923,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
     if (receipt.leafHashes.length === 0) {
       emit({
         id: 7,
-        label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[6],
+        label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[6],
         ok: false,
         detail: "No leaves to verify"
       });
@@ -1464,7 +1935,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
       const ok = paidCount === receipt.leafHashes.length;
       emit({
         id: 7,
-        label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[6],
+        label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[6],
         ok,
         detail: ok ? `All ${paidCount}/${receipt.leafHashes.length} leaf withdrawals paid` : `${paidCount}/${receipt.leafHashes.length} leaf withdrawals paid`,
         txHash: receipt.txHashes.withdrawals[0]
@@ -1473,7 +1944,7 @@ async function verifyReceipt(receipt, client, opts = {}) {
   } catch (err) {
     emit({
       id: 7,
-      label: chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS[6],
+      label: chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS[6],
       ok: false,
       detail: err instanceof Error ? err.message : String(err),
       txHash: receipt.txHashes.withdrawals[0]
@@ -1484,190 +1955,375 @@ async function verifyReceipt(receipt, client, opts = {}) {
     checks
   };
 }
+async function runDoctorChecks(opts) {
+  const checks = [];
+  const expectedChainId = opts.chainId ?? chunkSG74VZRL_cjs.DIANA_CHAIN_ID;
+  const pqMode = opts.pqMode ?? "real";
+  const major = Number(process.versions.node.split(".")[0]);
+  checks.push({
+    name: "Node.js >= 20",
+    ok: major >= 20,
+    detail: `v${process.versions.node}`,
+    fix: major >= 20 ? void 0 : "Install Node.js 20 or newer."
+  });
+  const client = viem.createPublicClient({ transport: viem.http(opts.rpcUrl) });
+  let chainIdOk = false;
+  try {
+    const id = await client.getChainId();
+    checks.push({
+      name: "RPC reachable",
+      ok: true,
+      detail: opts.rpcUrl
+    });
+    chainIdOk = id === expectedChainId;
+    checks.push({
+      name: `Chain ID is ${expectedChainId}`,
+      ok: chainIdOk,
+      detail: `got ${id}`,
+      fix: chainIdOk ? void 0 : `Point KAGE_RPC_URL to chain ${expectedChainId} (or set KAGE_CHAIN_ID=${id}).`
+    });
+  } catch (err) {
+    checks.push({
+      name: "RPC reachable",
+      ok: false,
+      detail: err instanceof Error ? err.message : String(err),
+      fix: "Check KAGE_RPC_URL or your network connection."
+    });
+    checks.push({
+      name: `Chain ID is ${expectedChainId}`,
+      ok: false,
+      detail: "skipped (RPC unreachable)",
+      fix: "Fix RPC connectivity first."
+    });
+  }
+  if (opts.accountAddress && opts.accountAddress.startsWith("0x")) {
+    try {
+      const bal = await client.getBalance({
+        address: opts.accountAddress
+      });
+      const hasQor = bal > 0n;
+      checks.push({
+        name: "Account has test QOR",
+        ok: hasQor,
+        detail: `${viem.formatEther(bal)} QOR`,
+        fix: hasQor ? void 0 : "Request testnet QOR from the Diana faucet."
+      });
+    } catch {
+      checks.push({
+        name: "Account has test QOR",
+        ok: false,
+        detail: "failed to query balance",
+        fix: "Check account address and RPC."
+      });
+    }
+  } else {
+    checks.push({
+      name: "Account has test QOR",
+      ok: false,
+      detail: "Account address not set",
+      fix: "Configure your account private key or KAGE_ACCOUNT_ADDRESS."
+    });
+  }
+  if (pqMode === "mock") {
+    checks.push({
+      name: "PQ key registered",
+      ok: true,
+      detail: "mock mode (MockPqVerifier)"
+    });
+  } else if (opts.accountAddress) {
+    try {
+      const status = await keyStatus(opts.accountAddress, {
+        restUrl: opts.restUrl
+      });
+      const ok = status === "registered";
+      checks.push({
+        name: "PQ key registered",
+        ok: opts.requireRegisteredPqKey === false ? true : ok,
+        detail: status,
+        fix: ok ? void 0 : "Run `kage register-key`."
+      });
+    } catch {
+      checks.push({
+        name: "PQ key registered",
+        ok: false,
+        detail: "REST check failed",
+        fix: "Check KAGE_REST_URL or run `kage register-key`."
+      });
+    }
+  } else {
+    checks.push({
+      name: "PQ key registered",
+      ok: false,
+      detail: "KAGE_ACCOUNT_ADDRESS not set",
+      fix: "Set KAGE_ACCOUNT_ADDRESS in .env."
+    });
+  }
+  if (pqMode === "mock") {
+    checks.push({
+      name: "EVM window open",
+      ok: true,
+      detail: "mock mode"
+    });
+  } else if (opts.accountAddress) {
+    try {
+      const win = await getEvmWindowStatus(opts.accountAddress, {
+        restUrl: opts.restUrl
+      });
+      const ok = Boolean(win.found && win.live);
+      checks.push({
+        name: "EVM window open",
+        ok: opts.requireEvmWindow === false ? true : ok,
+        detail: ok ? "active" : "closed or not found",
+        fix: ok ? void 0 : "Open an EVM authorization window before writes."
+      });
+    } catch {
+      checks.push({
+        name: "EVM window open",
+        ok: false,
+        detail: "REST check failed",
+        fix: "Check KAGE_REST_URL."
+      });
+    }
+  } else {
+    checks.push({
+      name: "EVM window open",
+      ok: false,
+      detail: "KAGE_ACCOUNT_ADDRESS not set",
+      fix: "Set KAGE_ACCOUNT_ADDRESS in .env."
+    });
+  }
+  if (opts.settlementAddress) {
+    try {
+      const code = await client.getCode({ address: opts.settlementAddress });
+      const ok = Boolean(code && code !== "0x");
+      checks.push({
+        name: "KageSettlement contract",
+        ok,
+        detail: ok ? opts.settlementAddress : "no bytecode at address",
+        fix: ok ? void 0 : "Deploy KageSettlement or update KAGE_SETTLEMENT_ADDRESS."
+      });
+    } catch {
+      checks.push({
+        name: "KageSettlement contract",
+        ok: false,
+        detail: "RPC error",
+        fix: "Check KAGE_SETTLEMENT_ADDRESS and RPC."
+      });
+    }
+  } else {
+    checks.push({
+      name: "KageSettlement contract",
+      ok: false,
+      detail: "KAGE_SETTLEMENT_ADDRESS not set",
+      fix: "Set KAGE_SETTLEMENT_ADDRESS in .env."
+    });
+  }
+  return checks;
+}
 
 Object.defineProperty(exports, "BATCH_HEADER_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.BATCH_HEADER_TYPEHASH; }
+  get: function () { return chunkSG74VZRL_cjs.BATCH_HEADER_TYPEHASH; }
 });
 Object.defineProperty(exports, "DEFAULT_CHALLENGE_WINDOW_SECONDS", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DEFAULT_CHALLENGE_WINDOW_SECONDS; }
+  get: function () { return chunkSG74VZRL_cjs.DEFAULT_CHALLENGE_WINDOW_SECONDS; }
 });
 Object.defineProperty(exports, "DIANA_CHAIN_ID", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DIANA_CHAIN_ID; }
+  get: function () { return chunkSG74VZRL_cjs.DIANA_CHAIN_ID; }
 });
 Object.defineProperty(exports, "DIANA_COSMOS_CHAIN_ID", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DIANA_COSMOS_CHAIN_ID; }
+  get: function () { return chunkSG74VZRL_cjs.DIANA_COSMOS_CHAIN_ID; }
 });
 Object.defineProperty(exports, "DIANA_DEFAULT_EVM_RPC", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DIANA_DEFAULT_EVM_RPC; }
+  get: function () { return chunkSG74VZRL_cjs.DIANA_DEFAULT_EVM_RPC; }
 });
 Object.defineProperty(exports, "DIANA_DEFAULT_REST", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DIANA_DEFAULT_REST; }
+  get: function () { return chunkSG74VZRL_cjs.DIANA_DEFAULT_REST; }
 });
 Object.defineProperty(exports, "DIANA_DEFAULT_RPC", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DIANA_DEFAULT_RPC; }
+  get: function () { return chunkSG74VZRL_cjs.DIANA_DEFAULT_RPC; }
 });
 Object.defineProperty(exports, "DOMAIN_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.DOMAIN_TYPEHASH; }
+  get: function () { return chunkSG74VZRL_cjs.DOMAIN_TYPEHASH; }
 });
 Object.defineProperty(exports, "EXPLORER_BASE_URL", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.EXPLORER_BASE_URL; }
+  get: function () { return chunkSG74VZRL_cjs.EXPLORER_BASE_URL; }
 });
 Object.defineProperty(exports, "KageError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.KageError; }
+  get: function () { return chunkSG74VZRL_cjs.KageError; }
 });
 Object.defineProperty(exports, "KageNetworkError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.KageNetworkError; }
+  get: function () { return chunkSG74VZRL_cjs.KageNetworkError; }
 });
 Object.defineProperty(exports, "KageSealError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.KageSealError; }
+  get: function () { return chunkSG74VZRL_cjs.KageSealError; }
 });
 Object.defineProperty(exports, "KageSignatureError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.KageSignatureError; }
+  get: function () { return chunkSG74VZRL_cjs.KageSignatureError; }
 });
 Object.defineProperty(exports, "KageTxError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.KageTxError; }
+  get: function () { return chunkSG74VZRL_cjs.KageTxError; }
 });
 Object.defineProperty(exports, "KageValidationError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.KageValidationError; }
+  get: function () { return chunkSG74VZRL_cjs.KageValidationError; }
 });
 Object.defineProperty(exports, "LEAF_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.LEAF_TYPEHASH; }
+  get: function () { return chunkSG74VZRL_cjs.LEAF_TYPEHASH; }
 });
 Object.defineProperty(exports, "MANDATE_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.MANDATE_TYPEHASH; }
+  get: function () { return chunkSG74VZRL_cjs.MANDATE_TYPEHASH; }
 });
 Object.defineProperty(exports, "MAX_MANDATE_RECIPIENTS", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.MAX_MANDATE_RECIPIENTS; }
+  get: function () { return chunkSG74VZRL_cjs.MAX_MANDATE_RECIPIENTS; }
 });
 Object.defineProperty(exports, "ML_DSA_87_PUBLIC_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH; }
+  get: function () { return chunkSG74VZRL_cjs.ML_DSA_87_PUBLIC_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "ML_DSA_87_SECRET_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ML_DSA_87_SECRET_KEY_LENGTH; }
+  get: function () { return chunkSG74VZRL_cjs.ML_DSA_87_SECRET_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "ML_DSA_87_SIGNATURE_LENGTH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ML_DSA_87_SIGNATURE_LENGTH; }
+  get: function () { return chunkSG74VZRL_cjs.ML_DSA_87_SIGNATURE_LENGTH; }
 });
 Object.defineProperty(exports, "ML_KEM_1024_PUBLIC_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH; }
+  get: function () { return chunkSG74VZRL_cjs.ML_KEM_1024_PUBLIC_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "ML_KEM_1024_SECRET_KEY_LENGTH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ML_KEM_1024_SECRET_KEY_LENGTH; }
+  get: function () { return chunkSG74VZRL_cjs.ML_KEM_1024_SECRET_KEY_LENGTH; }
 });
 Object.defineProperty(exports, "NotReadyError", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.NotReadyError; }
+  get: function () { return chunkSG74VZRL_cjs.NotReadyError; }
 });
 Object.defineProperty(exports, "QORESEA_PURPOSE_BATCH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.QORESEA_PURPOSE_BATCH; }
+  get: function () { return chunkSG74VZRL_cjs.QORESEA_PURPOSE_BATCH; }
 });
 Object.defineProperty(exports, "QORESEA_PURPOSE_TASK", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.QORESEA_PURPOSE_TASK; }
+  get: function () { return chunkSG74VZRL_cjs.QORESEA_PURPOSE_TASK; }
 });
 Object.defineProperty(exports, "RECEIPT_CHECK_LABELS", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.RECEIPT_CHECK_LABELS; }
+  get: function () { return chunkSG74VZRL_cjs.RECEIPT_CHECK_LABELS; }
 });
 Object.defineProperty(exports, "REVOCATION_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.REVOCATION_TYPEHASH; }
+  get: function () { return chunkSG74VZRL_cjs.REVOCATION_TYPEHASH; }
 });
 Object.defineProperty(exports, "REVOKE_TYPEHASH", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.REVOKE_TYPEHASH; }
+  get: function () { return chunkSG74VZRL_cjs.REVOKE_TYPEHASH; }
 });
 Object.defineProperty(exports, "SDK_VERSION", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.SDK_VERSION; }
+  get: function () { return chunkSG74VZRL_cjs.SDK_VERSION; }
 });
 Object.defineProperty(exports, "VIOLATION_LABELS", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.VIOLATION_LABELS; }
+  get: function () { return chunkSG74VZRL_cjs.VIOLATION_LABELS; }
 });
 Object.defineProperty(exports, "ZERO_ADDRESS", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ZERO_ADDRESS; }
+  get: function () { return chunkSG74VZRL_cjs.ZERO_ADDRESS; }
 });
 Object.defineProperty(exports, "ZERO_BYTES32", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.ZERO_BYTES32; }
+  get: function () { return chunkSG74VZRL_cjs.ZERO_BYTES32; }
+});
+Object.defineProperty(exports, "decodeBatchPayload", {
+  enumerable: true,
+  get: function () { return chunkSG74VZRL_cjs.decodeBatchPayload; }
+});
+Object.defineProperty(exports, "decodeSignedLeaf", {
+  enumerable: true,
+  get: function () { return chunkSG74VZRL_cjs.decodeSignedLeaf; }
+});
+Object.defineProperty(exports, "encodeBatchAad", {
+  enumerable: true,
+  get: function () { return chunkSG74VZRL_cjs.encodeBatchAad; }
 });
 Object.defineProperty(exports, "encodeBatchHeaderStructHash", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.encodeBatchHeaderStructHash; }
+  get: function () { return chunkSG74VZRL_cjs.encodeBatchHeaderStructHash; }
+});
+Object.defineProperty(exports, "encodeBatchPayload", {
+  enumerable: true,
+  get: function () { return chunkSG74VZRL_cjs.encodeBatchPayload; }
 });
 Object.defineProperty(exports, "encodeLeafStructHash", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.encodeLeafStructHash; }
+  get: function () { return chunkSG74VZRL_cjs.encodeLeafStructHash; }
 });
 Object.defineProperty(exports, "encodeMandateStructHash", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.encodeMandateStructHash; }
+  get: function () { return chunkSG74VZRL_cjs.encodeMandateStructHash; }
 });
 Object.defineProperty(exports, "encodeRevocationStructHash", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.encodeRevocationStructHash; }
+  get: function () { return chunkSG74VZRL_cjs.encodeRevocationStructHash; }
 });
 Object.defineProperty(exports, "encodeSignedLeafHash", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.encodeSignedLeafHash; }
+  get: function () { return chunkSG74VZRL_cjs.encodeSignedLeafHash; }
+});
+Object.defineProperty(exports, "encodeSignedLeafJson", {
+  enumerable: true,
+  get: function () { return chunkSG74VZRL_cjs.encodeSignedLeafJson; }
 });
 Object.defineProperty(exports, "fromHexBytes", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.fromHexBytes; }
+  get: function () { return chunkSG74VZRL_cjs.fromHexBytes; }
 });
 Object.defineProperty(exports, "hashBytes", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.hashBytes; }
+  get: function () { return chunkSG74VZRL_cjs.hashBytes; }
 });
 Object.defineProperty(exports, "hashRecipients", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.hashRecipients; }
+  get: function () { return chunkSG74VZRL_cjs.hashRecipients; }
 });
 Object.defineProperty(exports, "parseBigIntField", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.parseBigIntField; }
+  get: function () { return chunkSG74VZRL_cjs.parseBigIntField; }
 });
 Object.defineProperty(exports, "parseBytesField", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.parseBytesField; }
+  get: function () { return chunkSG74VZRL_cjs.parseBytesField; }
 });
 Object.defineProperty(exports, "serializeJson", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.serializeJson; }
+  get: function () { return chunkSG74VZRL_cjs.serializeJson; }
 });
 Object.defineProperty(exports, "signingDigest", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.signingDigest; }
+  get: function () { return chunkSG74VZRL_cjs.signingDigest; }
 });
 Object.defineProperty(exports, "toHexBytes", {
   enumerable: true,
-  get: function () { return chunkCSLWAUP6_cjs.toHexBytes; }
+  get: function () { return chunkSG74VZRL_cjs.toHexBytes; }
 });
 exports.KageSettlementAbi = KageSettlementAbi;
 exports.buildBatch = buildBatch;
@@ -1688,19 +2344,27 @@ exports.createKageClient = createKageClient;
 exports.ensureEvmWindow = ensureEvmWindow;
 exports.explorerAddress = explorerAddress;
 exports.explorerTx = explorerTx;
+exports.fetchKemPublicKey = fetchKemPublicKey;
 exports.generateKeys = generateKeys;
 exports.getEvmWindowStatus = getEvmWindowStatus;
+exports.getPqMode = getPqMode;
 exports.hashHeader = hashHeader;
 exports.hashLeaf = hashLeaf;
 exports.hashMandate = hashMandate;
 exports.hashPair = hashPair;
 exports.keyStatus = keyStatus;
+exports.mockSign = mockSign;
+exports.mockVerify = mockVerify;
 exports.nextLeaf = nextLeaf;
 exports.openEnvelope = openEnvelope;
 exports.openTask = openTask;
+exports.qoreToEvmAddress = qoreToEvmAddress;
+exports.qoreToQorAddress = qoreToQorAddress;
 exports.registerKey = registerKey;
+exports.runDoctorChecks = runDoctorChecks;
 exports.sealFor = sealFor;
 exports.sealTask = sealTask;
+exports.setPqMode = setPqMode;
 exports.sign = sign;
 exports.signBatch = signBatch;
 exports.signLeaf = signLeaf;

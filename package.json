@@ -2,8 +2,18 @@
   "name": "kage",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "operator",
+    "watchtower"
   ],
+  "scripts": {
+    "dev:node": "tsx scripts/run-both.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  },
   "engines": {
     "node": ">=20"
   }

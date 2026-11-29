@@ -46,3 +46,11 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# kage services & secrets
+operator/data/
+watchtower/data/
+receipts/
+.keys/
+*/dist/
+*/node_modules/

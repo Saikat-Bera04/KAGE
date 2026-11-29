@@ -1,6 +1,6 @@
 'use strict';
 
-var chunkCSLWAUP6_cjs = require('./chunk-CSLWAUP6.cjs');
+var chunkSG74VZRL_cjs = require('./chunk-SG74VZRL.cjs');
 var promises = require('fs/promises');
 var fs = require('fs');
 var path = require('path');
@@ -10,27 +10,32 @@ function serializeKeyBundle(bundle) {
     version: 1,
     alg: { dsa: "ML-DSA-87", kem: "ML-KEM-1024" },
     dsa: {
-      publicKey: chunkCSLWAUP6_cjs.toHexBytes(bundle.dsa.publicKey.bytes),
-      secretKey: chunkCSLWAUP6_cjs.toHexBytes(bundle.dsa.secretKey.bytes)
+      publicKey: chunkSG74VZRL_cjs.toHexBytes(bundle.dsa.publicKey.bytes),
+      secretKey: chunkSG74VZRL_cjs.toHexBytes(bundle.dsa.secretKey.bytes)
     },
     kem: {
-      publicKey: chunkCSLWAUP6_cjs.toHexBytes(bundle.kem.publicKey.bytes),
-      secretKey: chunkCSLWAUP6_cjs.toHexBytes(bundle.kem.secretKey.bytes)
+      publicKey: chunkSG74VZRL_cjs.toHexBytes(bundle.kem.publicKey.bytes),
+      secretKey: chunkSG74VZRL_cjs.toHexBytes(bundle.kem.secretKey.bytes)
     }
   };
 }
 function deserializeKeyBundle(raw) {
-  const kemPk = chunkCSLWAUP6_cjs.fromHexBytes(raw.kem.publicKey);
+  const dsaPk = chunkSG74VZRL_cjs.fromHexBytes(raw.dsa.publicKey);
+  const kemPk = chunkSG74VZRL_cjs.fromHexBytes(raw.kem.publicKey);
   return {
     dsa: {
-      publicKey: { alg: "ML-DSA-87", bytes: chunkCSLWAUP6_cjs.fromHexBytes(raw.dsa.publicKey) },
-      secretKey: { alg: "ML-DSA-87", bytes: chunkCSLWAUP6_cjs.fromHexBytes(raw.dsa.secretKey) }
+      publicKey: { alg: "ML-DSA-87", bytes: dsaPk },
+      secretKey: {
+        alg: "ML-DSA-87",
+        bytes: chunkSG74VZRL_cjs.fromHexBytes(raw.dsa.secretKey),
+        publicKey: dsaPk
+      }
     },
     kem: {
       publicKey: { alg: "ML-KEM-1024", bytes: kemPk },
       secretKey: {
         alg: "ML-KEM-1024",
-        bytes: chunkCSLWAUP6_cjs.fromHexBytes(raw.kem.secretKey),
+        bytes: chunkSG74VZRL_cjs.fromHexBytes(raw.kem.secretKey),
         publicKey: kemPk
       }
     }
@@ -39,7 +44,7 @@ function deserializeKeyBundle(raw) {
 async function saveKeyFile(filePath, bundle, opts) {
   const absPath = path.resolve(filePath);
   if (!opts?.force && fs.existsSync(absPath)) {
-    throw new chunkCSLWAUP6_cjs.KageValidationError(
+    throw new chunkSG74VZRL_cjs.KageValidationError(
       `Key file already exists at ${absPath}`,
       "out",
       "Pass --force to overwrite the existing key file."
@@ -53,7 +58,7 @@ async function saveKeyFile(filePath, bundle, opts) {
 async function loadKeyFile(filePath) {
   const absPath = path.resolve(filePath);
   if (!fs.existsSync(absPath)) {
-    throw new chunkCSLWAUP6_cjs.NotReadyError(
+    throw new chunkSG74VZRL_cjs.NotReadyError(
       `Key file not found: ${absPath}`,
       "Run `kage keygen` to create a post-quantum key pair."
     );
