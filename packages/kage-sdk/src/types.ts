@@ -9,7 +9,10 @@ export interface PqPublicKey {
 export interface PqSecretKey {
   alg: "ML-DSA-87";
   bytes: Uint8Array; // 4,896 bytes
+  publicKey?: Uint8Array; // optional 2,592 bytes (needed for PQ_MODE=mock)
 }
+
+export type PqMode = "real" | "mock";
 
 export interface PqSignature {
   alg: "ML-DSA-87";
@@ -78,6 +81,24 @@ export interface ActionLeaf {
 export interface SignedLeaf extends ActionLeaf {
   agentSig: PqSignature;
   hash: Hex;
+}
+
+export interface SignedLeafJSON {
+  mandateId: Hex;
+  seq: string;
+  recipient: Address;
+  amount: string;
+  spentAfter: string;
+  prevLeafHash: Hex;
+  taskRef: Hex;
+  agentSig: Hex;
+  hash: Hex;
+}
+
+export interface BatchPayload {
+  batchNo: string;
+  leaves: SignedLeafJSON[];
+  agentKeys: Record<string, Hex>;
 }
 
 export interface BatchHeader {

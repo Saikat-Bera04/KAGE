@@ -1,4 +1,4 @@
-import { keccak256, toBytes, encodeAbiParameters, bytesToHex, hexToBytes } from 'viem';
+import { keccak256, toBytes, encodeAbiParameters, bytesToHex, hexToBytes, isAddress, isHex } from 'viem';
 
 // src/constants.ts
 var SDK_VERSION = "0.1.0";
@@ -268,7 +268,130 @@ function parseBytesField(value) {
   if (value instanceof Uint8Array) return value;
   return hexToBytes(value.startsWith("0x") ? value : `0x${value}`);
 }
+function assertHex32(value, field) {
+  if (typeof value !== "string" || !isHex(value) || value.length !== 66) {
+    throw new KageValidationError(`${field} must be a 32-byte hex string`, field);
+  }
+  return value.toLowerCase();
+}
+function encodeSignedLeafJson(leaf) {
+  return {
+    mandateId: leaf.mandateId,
+    seq: leaf.seq.toString(10),
+    recipient: leaf.recipient,
+    amount: leaf.amount.toString(10),
+    spentAfter: leaf.spentAfter.toString(10),
+    prevLeafHash: leaf.prevLeafHash,
+    taskRef: leaf.taskRef,
+    agentSig: bytesToHex(leaf.agentSig.bytes),
+    hash: leaf.hash
+  };
+}
+function decodeSignedLeaf(raw) {
+  if (!raw || typeof raw !== "object") {
+    throw new KageValidationError("Leaf must be an object", "leaf");
+  }
+  const obj = raw;
+  const mandateId = assertHex32(obj.mandateId, "mandateId");
+  const prevLeafHash = assertHex32(obj.prevLeafHash, "prevLeafHash");
+  const taskRef = assertHex32(obj.taskRef, "taskRef");
+  const hash = assertHex32(obj.hash, "hash");
+  if (typeof obj.recipient !== "string" || !isAddress(obj.recipient)) {
+    throw new KageValidationError("Invalid recipient address", "recipient");
+  }
+  let seq;
+  let amount;
+  let spentAfter;
+  try {
+    seq = parseBigIntField(obj.seq);
+    amount = parseBigIntField(obj.amount);
+    spentAfter = parseBigIntField(obj.spentAfter);
+  } catch {
+    throw new KageValidationError("seq, amount, and spentAfter must be valid integers", "leaf");
+  }
+  if (seq <= 0n || amount <= 0n || spentAfter < amount) {
+    throw new KageValidationError("Invalid seq/amount/spentAfter bounds", "leaf");
+  }
+  if (typeof obj.agentSig !== "string" || !isHex(obj.agentSig)) {
+    throw new KageValidationError("agentSig must be hex bytes", "agentSig");
+  }
+  const sigBytes = hexToBytes(obj.agentSig);
+  if (sigBytes.length !== ML_DSA_87_SIGNATURE_LENGTH) {
+    throw new KageValidationError(
+      `agentSig must be ${ML_DSA_87_SIGNATURE_LENGTH} bytes`,
+      "agentSig"
+    );
+  }
+  const leaf = {
+    mandateId,
+    seq,
+    recipient: obj.recipient,
+    amount,
+    spentAfter,
+    prevLeafHash,
+    taskRef
+  };
+  const agentSig = { alg: "ML-DSA-87", bytes: sigBytes };
+  const expectedHash = encodeSignedLeafHash(leaf, agentSig);
+  if (expectedHash.toLowerCase() !== hash.toLowerCase()) {
+    throw new KageValidationError("Leaf hash does not match signed leaf contents", "hash");
+  }
+  return {
+    ...leaf,
+    agentSig,
+    hash: expectedHash
+  };
+}
+function encodeBatchPayload(payload) {
+  const json = {
+    batchNo: payload.batchNo.toString(10),
+    leaves: payload.leaves.map(encodeSignedLeafJson),
+    agentKeys: payload.agentKeys
+  };
+  return new TextEncoder().encode(JSON.stringify(json));
+}
+function decodeBatchPayload(bytes) {
+  let parsed;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new KageValidationError("Batch payload is not valid JSON", "payload");
+  }
+  if (!parsed || typeof parsed !== "object") {
+    throw new KageValidationError("Batch payload must be an object", "payload");
+  }
+  const obj = parsed;
+  if (obj.batchNo === void 0 || !Array.isArray(obj.leaves)) {
+    throw new KageValidationError("Batch payload missing batchNo or leaves", "payload");
+  }
+  const batchNo = parseBigIntField(obj.batchNo);
+  const leaves = obj.leaves.map((l) => decodeSignedLeaf(l));
+  const agentKeys = {};
+  if (obj.agentKeys && typeof obj.agentKeys === "object") {
+    for (const [k, v] of Object.entries(obj.agentKeys)) {
+      if (typeof v !== "string" || !isHex(v)) {
+        throw new KageValidationError(`Invalid agent key for ${k}`, "agentKeys");
+      }
+      const pkBytes = hexToBytes(v);
+      if (pkBytes.length !== ML_DSA_87_PUBLIC_KEY_LENGTH) {
+        throw new KageValidationError(
+          `Agent key for ${k} must be ${ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
+          "agentKeys"
+        );
+      }
+      agentKeys[k.toLowerCase()] = { alg: "ML-DSA-87", bytes: pkBytes };
+    }
+  }
+  return { batchNo, leaves, agentKeys };
+}
+function encodeBatchAad(batchNo, prevHeaderHash) {
+  const encoded = encodeAbiParameters(
+    [{ type: "uint64" }, { type: "bytes32" }],
+    [batchNo, prevHeaderHash]
+  );
+  return hexToBytes(encoded);
+}
 
-export { BATCH_HEADER_TYPEHASH, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, KageError, KageNetworkError, KageSealError, KageSignatureError, KageTxError, KageValidationError, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, NotReadyError, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, SDK_VERSION, SIGNED_LEAF_TYPEHASH, VIOLATION_LABELS, ZERO_ADDRESS, ZERO_BYTES32, encodeBatchHeaderStructHash, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, fromHexBytes, hashBytes, hashRecipients, parseBigIntField, parseBytesField, serializeJson, signingDigest, toHexBytes };
-//# sourceMappingURL=chunk-ODFCM4ZY.js.map
-//# sourceMappingURL=chunk-ODFCM4ZY.js.map
+export { BATCH_HEADER_TYPEHASH, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, KageError, KageNetworkError, KageSealError, KageSignatureError, KageTxError, KageValidationError, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, NotReadyError, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, SDK_VERSION, SIGNED_LEAF_TYPEHASH, VIOLATION_LABELS, ZERO_ADDRESS, ZERO_BYTES32, decodeBatchPayload, decodeSignedLeaf, encodeBatchAad, encodeBatchHeaderStructHash, encodeBatchPayload, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, encodeSignedLeafJson, fromHexBytes, hashBytes, hashRecipients, parseBigIntField, parseBytesField, serializeJson, signingDigest, toHexBytes };
+//# sourceMappingURL=chunk-KHDEGI56.js.map
+//# sourceMappingURL=chunk-KHDEGI56.js.map

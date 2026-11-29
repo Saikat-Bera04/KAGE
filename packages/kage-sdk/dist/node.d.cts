@@ -1,4 +1,4 @@
-import { H as Hex, K as KeyBundle } from './types-ClpVHYTU.cjs';
+import { H as Hex, K as KeyBundle } from './types-CRBmaTq4.cjs';
 
 interface SerializedKeyFile {
     version: 1;

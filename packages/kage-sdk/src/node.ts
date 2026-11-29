@@ -37,11 +37,16 @@ export function serializeKeyBundle(bundle: KeyBundle): SerializedKeyFile {
 }
 
 export function deserializeKeyBundle(raw: SerializedKeyFile): KeyBundle {
+  const dsaPk = fromHexBytes(raw.dsa.publicKey);
   const kemPk = fromHexBytes(raw.kem.publicKey);
   return {
     dsa: {
-      publicKey: { alg: "ML-DSA-87", bytes: fromHexBytes(raw.dsa.publicKey) },
-      secretKey: { alg: "ML-DSA-87", bytes: fromHexBytes(raw.dsa.secretKey) },
+      publicKey: { alg: "ML-DSA-87", bytes: dsaPk },
+      secretKey: {
+        alg: "ML-DSA-87",
+        bytes: fromHexBytes(raw.dsa.secretKey),
+        publicKey: dsaPk,
+      },
     },
     kem: {
       publicKey: { alg: "ML-KEM-1024", bytes: kemPk },
