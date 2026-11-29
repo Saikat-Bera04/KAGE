@@ -1,4 +1,5 @@
 import { keccak256 } from "viem";
+import { qoreFetchKemKey } from "./adapters/qorechain.js";
 import {
   isQoreSealError,
   qoreSealDecrypt,
@@ -6,12 +7,14 @@ import {
 } from "./adapters/qoreseal.js";
 import {
   DIANA_COSMOS_CHAIN_ID,
+  DIANA_DEFAULT_REST,
   ML_KEM_1024_PUBLIC_KEY_LENGTH,
   ML_KEM_1024_SECRET_KEY_LENGTH,
   QORESEA_PURPOSE_BATCH,
   QORESEA_PURPOSE_TASK,
 } from "./constants.js";
-import { KageSealError } from "./errors.js";
+import { parseBytesField } from "./encoding.js";
+import { KageNetworkError, KageSealError } from "./errors.js";
 import type { Hex, KemPublicKey, KemSecretKey, SealedEnvelope } from "./types.js";
 
 const textEncoder = new TextEncoder();
@@ -119,4 +122,48 @@ export async function openTask(
 export function ciphertextHash(env: SealedEnvelope | Uint8Array): Hex {
   const bytes = env instanceof Uint8Array ? env : env.bytes;
   return keccak256(bytes);
+}
+
+export async function fetchKemPublicKey(
+  address: string,
+  opts?: { restUrl?: string; fetch?: typeof globalThis.fetch },
+): Promise<KemPublicKey | null> {
+  const rest = opts?.restUrl ?? DIANA_DEFAULT_REST;
+  try {
+    const res = await qoreFetchKemKey({
+      rest,
+      address,
+      fetch: opts?.fetch,
+    });
+    if (!res.found || !res.key) return null;
+    const rawKey = res.key as unknown as {
+      mlkemPublicKey?: Uint8Array | string;
+      publicKey?: Uint8Array | string;
+      public_key?: string;
+    };
+    let bytes: Uint8Array | undefined;
+    if (rawKey.mlkemPublicKey instanceof Uint8Array) {
+      bytes = rawKey.mlkemPublicKey;
+    } else if (typeof rawKey.mlkemPublicKey === "string") {
+      bytes = parseBytesField(rawKey.mlkemPublicKey);
+    } else if (rawKey.publicKey instanceof Uint8Array) {
+      bytes = rawKey.publicKey;
+    } else if (typeof rawKey.publicKey === "string") {
+      bytes = parseBytesField(rawKey.publicKey);
+    } else if (typeof rawKey.public_key === "string") {
+      bytes = Uint8Array.from(Buffer.from(rawKey.public_key, "base64"));
+    }
+    if (!bytes || bytes.length !== ML_KEM_1024_PUBLIC_KEY_LENGTH) {
+      return null;
+    }
+    return {
+      alg: "ML-KEM-1024",
+      bytes,
+    };
+  } catch (err) {
+    throw new KageNetworkError(
+      `Failed to resolve ML-KEM-1024 key for ${address}: ${err instanceof Error ? err.message : String(err)}`,
+      "Check KAGE_REST_URL or register the KEM key via QoreSeal.",
+    );
+  }
 }

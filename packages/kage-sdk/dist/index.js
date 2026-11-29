@@ -1,8 +1,8 @@
-import { ML_DSA_87_SECRET_KEY_LENGTH, KageSignatureError, fromHexBytes, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, DIANA_DEFAULT_REST, KageNetworkError, KageValidationError, MAX_MANDATE_RECIPIENTS, encodeMandateStructHash, signingDigest, encodeRevocationStructHash, ZERO_BYTES32, encodeLeafStructHash, encodeSignedLeafHash, encodeBatchHeaderStructHash, KageSealError, ML_KEM_1024_PUBLIC_KEY_LENGTH, QORESEA_PURPOSE_BATCH, DIANA_COSMOS_CHAIN_ID, ML_KEM_1024_SECRET_KEY_LENGTH, QORESEA_PURPOSE_TASK, DIANA_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, EXPLORER_BASE_URL, toHexBytes, RECEIPT_CHECK_LABELS, KageTxError, NotReadyError } from './chunk-ODFCM4ZY.js';
-export { BATCH_HEADER_TYPEHASH, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, KageError, KageNetworkError, KageSealError, KageSignatureError, KageTxError, KageValidationError, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, NotReadyError, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, SDK_VERSION, SIGNED_LEAF_TYPEHASH, VIOLATION_LABELS, ZERO_ADDRESS, ZERO_BYTES32, encodeBatchHeaderStructHash, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, fromHexBytes, hashBytes, hashRecipients, parseBigIntField, parseBytesField, serializeJson, signingDigest, toHexBytes } from './chunk-ODFCM4ZY.js';
-import { generatePqcKeypair, pqcSign, pqcVerify, fetchPqcStatus, ensurePqcRegistered, fetchEvmWindow, openEvmWindowMsg, explorerTxUrl, explorerAddressUrl } from '@qorechain/sdk';
+import { ML_DSA_87_PUBLIC_KEY_LENGTH, KageSignatureError, ML_DSA_87_SIGNATURE_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, fromHexBytes, DIANA_DEFAULT_REST, KageNetworkError, KageValidationError, MAX_MANDATE_RECIPIENTS, encodeMandateStructHash, signingDigest, encodeRevocationStructHash, ZERO_BYTES32, encodeLeafStructHash, encodeSignedLeafHash, encodeBatchHeaderStructHash, KageSealError, ML_KEM_1024_PUBLIC_KEY_LENGTH, QORESEA_PURPOSE_BATCH, DIANA_COSMOS_CHAIN_ID, ML_KEM_1024_SECRET_KEY_LENGTH, QORESEA_PURPOSE_TASK, parseBytesField, DIANA_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, EXPLORER_BASE_URL, toHexBytes, RECEIPT_CHECK_LABELS, KageTxError, NotReadyError } from './chunk-KHDEGI56.js';
+export { BATCH_HEADER_TYPEHASH, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, KageError, KageNetworkError, KageSealError, KageSignatureError, KageTxError, KageValidationError, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, NotReadyError, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, SDK_VERSION, SIGNED_LEAF_TYPEHASH, VIOLATION_LABELS, ZERO_ADDRESS, ZERO_BYTES32, decodeBatchPayload, decodeSignedLeaf, encodeBatchAad, encodeBatchHeaderStructHash, encodeBatchPayload, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, encodeSignedLeafJson, fromHexBytes, hashBytes, hashRecipients, parseBigIntField, parseBytesField, serializeJson, signingDigest, toHexBytes } from './chunk-KHDEGI56.js';
+import { keccak256, encodeAbiParameters, hexToBytes, isAddress, concatHex, defineChain, createPublicClient, http, createWalletClient, BaseError, ContractFunctionRevertedError, parseEventLogs, decodeFunctionData, formatEther, bytesToHex } from 'viem';
+import { qorToEvm, evmToQor, generatePqcKeypair, pqcSign, pqcVerify, fetchPqcStatus, ensurePqcRegistered, fetchEvmWindow, openEvmWindowMsg, fetchKemKey, explorerTxUrl, explorerAddressUrl } from '@qorechain/sdk';
 import { isQoreSealError, generateSealKeys, seal, X25519_KEY_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH as ML_KEM_1024_PUBLIC_KEY_LENGTH$1, open } from '@qorechain/qoreseal';
-import { isAddress, keccak256, concatHex, defineChain, createPublicClient, http, createWalletClient, encodeAbiParameters, BaseError, ContractFunctionRevertedError } from 'viem';
 
 function qoreGenerateDsaKeypair(seed) {
   return generatePqcKeypair(seed);
@@ -19,11 +19,20 @@ async function qoreFetchPqcStatus(opts) {
 async function qoreFetchEvmWindow(opts) {
   return fetchEvmWindow(opts);
 }
+async function qoreFetchKemKey(opts) {
+  return fetchKemKey(opts);
+}
 function qoreBuildOpenEvmWindowMsg(params) {
   return openEvmWindowMsg(params);
 }
 async function qoreEnsurePqcRegistered(txClient, opts) {
   return ensurePqcRegistered(txClient, opts);
+}
+function qoreToEvmAddress(qorAddress) {
+  return qorToEvm(qorAddress);
+}
+function qoreToQorAddress(evmAddress) {
+  return evmToQor(evmAddress);
 }
 function qoreExplorerTxUrl(baseUrl, txHash) {
   return explorerTxUrl({ explorerUrl: baseUrl }, txHash) ?? `${baseUrl}/tx/${txHash}`;
@@ -63,13 +72,88 @@ function qoreSealDecrypt(args) {
 }
 
 // src/pq.ts
+var configuredPqMode;
+function setPqMode(mode) {
+  configuredPqMode = mode;
+}
+function getPqMode() {
+  if (configuredPqMode) return configuredPqMode;
+  if (typeof process !== "undefined" && process.env?.PQ_MODE === "mock") {
+    return "mock";
+  }
+  return "real";
+}
+function toDigestHex(digest) {
+  const bytes = typeof digest === "string" ? fromHexBytes(digest) : digest;
+  if (bytes.length !== 32) {
+    throw new KageSignatureError(
+      `Invalid digest length: expected 32 bytes, got ${bytes.length}`
+    );
+  }
+  return typeof digest === "string" ? digest.toLowerCase() : bytesToHex(bytes);
+}
+function mockSign(digest, publicKey) {
+  const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
+  if (pkBytes.length !== ML_DSA_87_PUBLIC_KEY_LENGTH) {
+    throw new KageSignatureError(
+      `Invalid ML-DSA-87 public key length for mockSign: expected ${ML_DSA_87_PUBLIC_KEY_LENGTH}, got ${pkBytes.length}`
+    );
+  }
+  const digestHex = toDigestHex(digest);
+  const pubKeyHash = keccak256(pkBytes);
+  const tag = keccak256(
+    encodeAbiParameters(
+      [{ type: "bytes32" }, { type: "bytes32" }],
+      [pubKeyHash, digestHex]
+    )
+  );
+  const bytes = new Uint8Array(ML_DSA_87_SIGNATURE_LENGTH);
+  bytes.set(hexToBytes(tag), 0);
+  return {
+    alg: "ML-DSA-87",
+    bytes
+  };
+}
+function mockVerify(digest, signature, publicKey) {
+  const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
+  const sigBytes = signature instanceof Uint8Array ? signature : signature.bytes;
+  if (pkBytes.length !== ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== ML_DSA_87_SIGNATURE_LENGTH) {
+    return false;
+  }
+  let digestHex;
+  try {
+    digestHex = toDigestHex(digest);
+  } catch {
+    return false;
+  }
+  const pubKeyHash = keccak256(pkBytes);
+  const expectedTag = hexToBytes(
+    keccak256(
+      encodeAbiParameters(
+        [{ type: "bytes32" }, { type: "bytes32" }],
+        [pubKeyHash, digestHex]
+      )
+    )
+  );
+  for (let i = 0; i < 32; i++) {
+    if (sigBytes[i] !== expectedTag[i]) return false;
+  }
+  for (let i = 32; i < ML_DSA_87_SIGNATURE_LENGTH; i++) {
+    if (sigBytes[i] !== 0) return false;
+  }
+  return true;
+}
 async function generateKeys() {
   const dsa = qoreGenerateDsaKeypair();
   const kem = qoreSealGenerateKeys();
   return {
     dsa: {
       publicKey: { alg: "ML-DSA-87", bytes: dsa.publicKey },
-      secretKey: { alg: "ML-DSA-87", bytes: dsa.secretKey }
+      secretKey: {
+        alg: "ML-DSA-87",
+        bytes: dsa.secretKey,
+        publicKey: dsa.publicKey
+      }
     },
     kem: {
       publicKey: { alg: "ML-KEM-1024", bytes: kem.mlkemPublicKey },
@@ -82,6 +166,17 @@ async function generateKeys() {
   };
 }
 function sign(digest, secretKey, opts) {
+  const mode = opts?.mode ?? getPqMode();
+  if (mode === "mock") {
+    const pubKey = opts?.publicKey ?? (secretKey instanceof Uint8Array ? void 0 : secretKey.publicKey);
+    if (!pubKey) {
+      throw new KageSignatureError(
+        "Mock signing requires a publicKey on PqSecretKey or opts.publicKey",
+        "Pass a KeyBundle/PqSecretKey from generateKeys() or loadKeyFile()."
+      );
+    }
+    return mockSign(digest, pubKey);
+  }
   const skBytes = secretKey instanceof Uint8Array ? secretKey : secretKey.bytes;
   if (skBytes.length !== ML_DSA_87_SECRET_KEY_LENGTH) {
     throw new KageSignatureError(
@@ -96,7 +191,11 @@ function sign(digest, secretKey, opts) {
     bytes: sigBytes
   };
 }
-function verify(digest, signature, publicKey) {
+function verify(digest, signature, publicKey, opts) {
+  const mode = opts?.mode ?? getPqMode();
+  if (mode === "mock") {
+    return mockVerify(digest, signature, publicKey);
+  }
   const pkBytes = publicKey instanceof Uint8Array ? publicKey : publicKey.bytes;
   const sigBytes = signature instanceof Uint8Array ? signature : signature.bytes;
   if (pkBytes.length !== ML_DSA_87_PUBLIC_KEY_LENGTH || sigBytes.length !== ML_DSA_87_SIGNATURE_LENGTH) {
@@ -647,6 +746,42 @@ function ciphertextHash(env) {
   const bytes = env instanceof Uint8Array ? env : env.bytes;
   return keccak256(bytes);
 }
+async function fetchKemPublicKey(address, opts) {
+  const rest = opts?.restUrl ?? DIANA_DEFAULT_REST;
+  try {
+    const res = await qoreFetchKemKey({
+      rest,
+      address,
+      fetch: opts?.fetch
+    });
+    if (!res.found || !res.key) return null;
+    const rawKey = res.key;
+    let bytes;
+    if (rawKey.mlkemPublicKey instanceof Uint8Array) {
+      bytes = rawKey.mlkemPublicKey;
+    } else if (typeof rawKey.mlkemPublicKey === "string") {
+      bytes = parseBytesField(rawKey.mlkemPublicKey);
+    } else if (rawKey.publicKey instanceof Uint8Array) {
+      bytes = rawKey.publicKey;
+    } else if (typeof rawKey.publicKey === "string") {
+      bytes = parseBytesField(rawKey.publicKey);
+    } else if (typeof rawKey.public_key === "string") {
+      bytes = Uint8Array.from(Buffer.from(rawKey.public_key, "base64"));
+    }
+    if (!bytes || bytes.length !== ML_KEM_1024_PUBLIC_KEY_LENGTH) {
+      return null;
+    }
+    return {
+      alg: "ML-KEM-1024",
+      bytes
+    };
+  } catch (err) {
+    throw new KageNetworkError(
+      `Failed to resolve ML-KEM-1024 key for ${address}: ${err instanceof Error ? err.message : String(err)}`,
+      "Check KAGE_REST_URL or register the KEM key via QoreSeal."
+    );
+  }
+}
 
 // src/abi/KageSettlement.ts
 var KageSettlementAbi = [
@@ -817,6 +952,27 @@ var KageSettlementAbi = [
     stateMutability: "view"
   },
   {
+    type: "function",
+    name: "latestBatchNo",
+    inputs: [],
+    outputs: [{ name: "", type: "uint64" }],
+    stateMutability: "view"
+  },
+  {
+    type: "function",
+    name: "minBond",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view"
+  },
+  {
+    type: "function",
+    name: "operatorBond",
+    inputs: [{ name: "operator", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view"
+  },
+  {
     type: "event",
     name: "MandateRegistered",
     inputs: [
@@ -848,6 +1004,24 @@ var KageSettlementAbi = [
       { name: "headerHash", type: "bytes32", indexed: true },
       { name: "actionRoot", type: "bytes32", indexed: false },
       { name: "ciphertextHash", type: "bytes32", indexed: false }
+    ]
+  },
+  {
+    type: "event",
+    name: "CiphertextPosted",
+    inputs: [
+      { name: "batchNo", type: "uint64", indexed: true },
+      { name: "ciphertextHash", type: "bytes32", indexed: false },
+      { name: "ciphertext", type: "bytes", indexed: false }
+    ]
+  },
+  {
+    type: "event",
+    name: "BatchRejected",
+    inputs: [
+      { name: "batchNo", type: "uint64", indexed: true },
+      { name: "violationCode", type: "uint8", indexed: false },
+      { name: "leafIndex", type: "uint32", indexed: false }
     ]
   },
   {
@@ -889,6 +1063,31 @@ var KageSettlementAbi = [
 ];
 
 // src/chain.ts
+var SUBMIT_BATCH_WITH_CIPHERTEXT_ABI = [
+  {
+    type: "function",
+    name: "submitBatch",
+    inputs: [
+      {
+        name: "header",
+        type: "tuple",
+        components: [
+          { name: "batchNo", type: "uint64" },
+          { name: "prevHeaderHash", type: "bytes32" },
+          { name: "actionRoot", type: "bytes32" },
+          { name: "leafCount", type: "uint32" },
+          { name: "ciphertextHash", type: "bytes32" },
+          { name: "submittedAt", type: "uint64" }
+        ]
+      },
+      { name: "operatorKey", type: "bytes" },
+      { name: "operatorSig", type: "bytes" },
+      { name: "ciphertext", type: "bytes" }
+    ],
+    outputs: [{ name: "headerHash", type: "bytes32" }],
+    stateMutability: "nonpayable"
+  }
+];
 var VIOLATION_CODE_TO_UINT8 = {
   V1: 1,
   V2: 2,
@@ -970,16 +1169,18 @@ function createKageClient(config) {
     }
     return { wallet: walletClient, account: config.account };
   }
-  async function execWrite(fnName, args, value) {
+  async function execWrite(fnName, args, value, txOpts, abiOverride) {
     const { wallet, account } = requireWallet();
     try {
       const { request } = await publicClient.simulateContract({
         address: settlementAddress,
-        abi: KageSettlementAbi,
+        abi: abiOverride ?? KageSettlementAbi,
         functionName: fnName,
         args,
         account,
-        value
+        value,
+        gasPrice: txOpts?.gasPrice,
+        nonce: txOpts?.nonce
       });
       const hash = await wallet.writeContract(request);
       return {
@@ -1055,6 +1256,239 @@ function createKageClient(config) {
         functionName: "challengeWindow"
       });
     },
+    async getHead() {
+      try {
+        const latest = await publicClient.readContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "latestBatchNo"
+        });
+        if (latest === 0n) {
+          return { batchNo: 0n, headerHash: ZERO_BYTES32 };
+        }
+        const b = await this.getBatch(latest);
+        return { batchNo: b.batchNo, headerHash: b.headerHash };
+      } catch {
+        const latestBlock = await publicClient.getBlockNumber();
+        const logs = await publicClient.getLogs({
+          address: settlementAddress,
+          fromBlock: 0n,
+          toBlock: latestBlock
+        });
+        const parsed = parseEventLogs({
+          abi: KageSettlementAbi,
+          logs
+        });
+        let maxNo = 0n;
+        let maxHash = ZERO_BYTES32;
+        for (const ev of parsed) {
+          if (ev.eventName === "BatchSubmitted" && ev.args.batchNo > maxNo) {
+            maxNo = ev.args.batchNo;
+            maxHash = ev.args.headerHash;
+          }
+        }
+        return { batchNo: maxNo, headerHash: maxHash };
+      }
+    },
+    async getOperatorBond(operator) {
+      let minBond = 20n * 10n ** 18n;
+      try {
+        minBond = await publicClient.readContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "minBond"
+        });
+      } catch {
+      }
+      try {
+        const bond = await publicClient.readContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "operatorBond",
+          args: [operator]
+        });
+        return { bond, minBond };
+      } catch {
+        return { bond: 0n, minBond };
+      }
+    },
+    async getBatchCiphertext(batchNo, opts) {
+      const toBlock = opts?.toBlock ?? await publicClient.getBlockNumber();
+      const fromBlock = opts?.fromBlock ?? 0n;
+      const logs = await publicClient.getLogs({
+        address: settlementAddress,
+        fromBlock,
+        toBlock
+      });
+      const parsed = parseEventLogs({
+        abi: KageSettlementAbi,
+        logs
+      });
+      for (const ev of parsed) {
+        if (ev.eventName === "CiphertextPosted" && ev.args.batchNo === batchNo) {
+          return parseBytesField(ev.args.ciphertext);
+        }
+      }
+      for (const ev of parsed) {
+        if (ev.eventName === "BatchSubmitted" && ev.args.batchNo === batchNo && ev.transactionHash) {
+          const tx = await publicClient.getTransaction({
+            hash: ev.transactionHash
+          });
+          try {
+            const decoded = decodeFunctionData({
+              abi: SUBMIT_BATCH_WITH_CIPHERTEXT_ABI,
+              data: tx.input
+            });
+            if (decoded.functionName === "submitBatch") {
+              const ct = decoded.args[3];
+              return parseBytesField(ct);
+            }
+          } catch {
+          }
+        }
+      }
+      return null;
+    },
+    async scanEvents(opts) {
+      const endBlock = opts.toBlock ?? await publicClient.getBlockNumber();
+      const chunkSize = opts.chunkSize ?? 2000n;
+      const out = [];
+      if (opts.fromBlock > endBlock) {
+        return out;
+      }
+      for (let start = opts.fromBlock; start <= endBlock; start += chunkSize) {
+        const stop = start + chunkSize - 1n < endBlock ? start + chunkSize - 1n : endBlock;
+        const logs = await publicClient.getLogs({
+          address: settlementAddress,
+          fromBlock: start,
+          toBlock: stop
+        });
+        const parsed = parseEventLogs({
+          abi: KageSettlementAbi,
+          logs
+        });
+        for (const ev of parsed) {
+          const base = {
+            blockNumber: ev.blockNumber ?? 0n,
+            logIndex: Number(ev.logIndex ?? 0),
+            txHash: ev.transactionHash ?? ZERO_BYTES32
+          };
+          if (ev.eventName === "MandateRegistered") {
+            out.push({
+              ...base,
+              eventName: "MandateRegistered",
+              mandateId: ev.args.mandateId,
+              asset: ev.args.asset
+            });
+          } else if (ev.eventName === "MandateRevoked") {
+            out.push({
+              ...base,
+              eventName: "MandateRevoked",
+              mandateId: ev.args.mandateId,
+              revokedAt: ev.args.revokedAt
+            });
+          } else if (ev.eventName === "OperatorBonded") {
+            out.push({
+              ...base,
+              eventName: "OperatorBonded",
+              operator: ev.args.operator,
+              amount: ev.args.amount
+            });
+          } else if (ev.eventName === "BatchSubmitted") {
+            out.push({
+              ...base,
+              eventName: "BatchSubmitted",
+              batchNo: ev.args.batchNo,
+              headerHash: ev.args.headerHash,
+              actionRoot: ev.args.actionRoot,
+              ciphertextHash: ev.args.ciphertextHash
+            });
+          } else if (ev.eventName === "CiphertextPosted") {
+            out.push({
+              ...base,
+              eventName: "CiphertextPosted",
+              batchNo: ev.args.batchNo,
+              ciphertextHash: ev.args.ciphertextHash,
+              ciphertext: ev.args.ciphertext
+            });
+          } else if (ev.eventName === "BatchRejected" || ev.eventName === "BatchChallenged") {
+            out.push({
+              ...base,
+              eventName: ev.eventName,
+              batchNo: ev.args.batchNo,
+              violationCode: ev.args.violationCode,
+              leafIndex: ev.args.leafIndex
+            });
+          } else if (ev.eventName === "OperatorSlashed") {
+            out.push({
+              ...base,
+              eventName: "OperatorSlashed",
+              operator: ev.args.operator,
+              batchNo: ev.args.batchNo,
+              amount: ev.args.amount
+            });
+          } else if (ev.eventName === "BatchFinalized") {
+            out.push({
+              ...base,
+              eventName: "BatchFinalized",
+              batchNo: ev.args.batchNo,
+              headerHash: ev.args.headerHash
+            });
+          } else if (ev.eventName === "Withdrawn") {
+            out.push({
+              ...base,
+              eventName: "Withdrawn",
+              batchNo: ev.args.batchNo,
+              leafHash: ev.args.leafHash,
+              recipient: ev.args.recipient,
+              amount: ev.args.amount
+            });
+          }
+        }
+      }
+      out.sort((a, b) => {
+        if (a.blockNumber !== b.blockNumber) {
+          return a.blockNumber < b.blockNumber ? -1 : 1;
+        }
+        return a.logIndex - b.logIndex;
+      });
+      return out;
+    },
+    async dryRunChallenge(args) {
+      try {
+        await publicClient.simulateContract({
+          address: settlementAddress,
+          abi: KageSettlementAbi,
+          functionName: "challengeViolation",
+          args: [
+            args.batchNo,
+            VIOLATION_CODE_TO_UINT8[args.violationCode],
+            args.leafIndex,
+            encodeLeafBytes(args.leaf),
+            args.proof,
+            args.secondLeaf ? encodeLeafBytes(args.secondLeaf) : "0x",
+            args.secondProof ?? []
+          ],
+          account: config.account
+        });
+        return { ok: true };
+      } catch (err) {
+        let errorName;
+        if (err instanceof BaseError) {
+          const revertErr = err.walk(
+            (e) => e instanceof ContractFunctionRevertedError
+          );
+          if (revertErr instanceof ContractFunctionRevertedError) {
+            errorName = revertErr.data?.errorName;
+          }
+        }
+        return {
+          ok: false,
+          errorName,
+          reason: decodeRevertReason(err)
+        };
+      }
+    },
     async registerMandate(mandate) {
       return execWrite("registerMandate", [
         {
@@ -1080,40 +1514,75 @@ function createKageClient(config) {
     async bondOperator(amountWei) {
       return execWrite("bondOperator", [], amountWei);
     },
-    async submitBatch(batch) {
-      return execWrite("submitBatch", [
-        {
-          batchNo: batch.header.batchNo,
-          prevHeaderHash: batch.header.prevHeaderHash,
-          actionRoot: batch.header.actionRoot,
-          leafCount: batch.header.leafCount,
-          ciphertextHash: batch.header.ciphertextHash,
-          submittedAt: batch.header.submittedAt
-        },
-        toHexBytes(batch.operatorSig.bytes)
-      ]);
+    async submitBatch(batch, opts) {
+      const headerArg = {
+        batchNo: batch.header.batchNo,
+        prevHeaderHash: batch.header.prevHeaderHash,
+        actionRoot: batch.header.actionRoot,
+        leafCount: batch.header.leafCount,
+        ciphertextHash: batch.header.ciphertextHash,
+        submittedAt: batch.header.submittedAt
+      };
+      if (opts?.operatorKey && opts?.ciphertext) {
+        try {
+          return await execWrite(
+            "submitBatch",
+            [
+              headerArg,
+              toHexBytes(opts.operatorKey.bytes),
+              toHexBytes(batch.operatorSig.bytes),
+              toHexBytes(opts.ciphertext)
+            ],
+            void 0,
+            opts,
+            SUBMIT_BATCH_WITH_CIPHERTEXT_ABI
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes("does not exist") || msg.includes("unrecognized") || msg.includes("selector")) {
+            return execWrite(
+              "submitBatch",
+              [headerArg, toHexBytes(batch.operatorSig.bytes)],
+              void 0,
+              opts
+            );
+          }
+          throw err;
+        }
+      }
+      return execWrite(
+        "submitBatch",
+        [headerArg, toHexBytes(batch.operatorSig.bytes)],
+        void 0,
+        opts
+      );
     },
-    async challengeViolation(args) {
-      return execWrite("challengeViolation", [
-        args.batchNo,
-        VIOLATION_CODE_TO_UINT8[args.violationCode],
-        args.leafIndex,
-        encodeLeafBytes(args.leaf),
-        args.proof,
-        args.secondLeaf ? encodeLeafBytes(args.secondLeaf) : "0x",
-        args.secondProof ?? []
-      ]);
+    async challengeViolation(args, txOpts) {
+      return execWrite(
+        "challengeViolation",
+        [
+          args.batchNo,
+          VIOLATION_CODE_TO_UINT8[args.violationCode],
+          args.leafIndex,
+          encodeLeafBytes(args.leaf),
+          args.proof,
+          args.secondLeaf ? encodeLeafBytes(args.secondLeaf) : "0x",
+          args.secondProof ?? []
+        ],
+        void 0,
+        txOpts
+      );
     },
-    async finalize(batchNo) {
-      return execWrite("finalize", [batchNo]);
+    async finalize(batchNo, txOpts) {
+      return execWrite("finalize", [batchNo], void 0, txOpts);
     },
-    async withdraw(batchNo, leafIndex, leaf, proof) {
-      return execWrite("withdraw", [
-        batchNo,
-        leafIndex,
-        encodeLeafBytes(leaf),
-        proof
-      ]);
+    async withdraw(batchNo, leafIndex, leaf, proof, txOpts) {
+      return execWrite(
+        "withdraw",
+        [batchNo, leafIndex, encodeLeafBytes(leaf), proof],
+        void 0,
+        txOpts
+      );
     },
     async reclaim(mandateId) {
       return execWrite("reclaim", [mandateId]);
@@ -1146,27 +1615,29 @@ function createKageClient(config) {
         );
       }
       if (callbacks.onChallenged) {
-        unwatchers.push(
-          publicClient.watchContractEvent({
-            address: settlementAddress,
-            abi: KageSettlementAbi,
-            eventName: "BatchChallenged",
-            pollingInterval,
-            onLogs(logs) {
-              for (const log of logs) {
-                const args = log.args;
-                if (args.batchNo !== void 0 && args.violationCode !== void 0 && args.leafIndex !== void 0) {
-                  callbacks.onChallenged?.({
-                    batchNo: args.batchNo,
-                    violationCode: args.violationCode,
-                    leafIndex: args.leafIndex,
-                    txHash: log.transactionHash
-                  });
+        for (const eventName of ["BatchChallenged", "BatchRejected"]) {
+          unwatchers.push(
+            publicClient.watchContractEvent({
+              address: settlementAddress,
+              abi: KageSettlementAbi,
+              eventName,
+              pollingInterval,
+              onLogs(logs) {
+                for (const log of logs) {
+                  const args = log.args;
+                  if (args.batchNo !== void 0 && args.violationCode !== void 0 && args.leafIndex !== void 0) {
+                    callbacks.onChallenged?.({
+                      batchNo: args.batchNo,
+                      violationCode: args.violationCode,
+                      leafIndex: args.leafIndex,
+                      txHash: log.transactionHash
+                    });
+                  }
                 }
               }
-            }
-          })
-        );
+            })
+          );
+        }
       }
       if (callbacks.onSlashed) {
         unwatchers.push(
@@ -1483,7 +1954,172 @@ async function verifyReceipt(receipt, client, opts = {}) {
     checks
   };
 }
+async function runDoctorChecks(opts) {
+  const checks = [];
+  const expectedChainId = opts.chainId ?? DIANA_CHAIN_ID;
+  const pqMode = opts.pqMode ?? "real";
+  const major = Number(process.versions.node.split(".")[0]);
+  checks.push({
+    name: "Node.js >= 20",
+    ok: major >= 20,
+    detail: `v${process.versions.node}`,
+    fix: major >= 20 ? void 0 : "Install Node.js 20 or newer."
+  });
+  const client = createPublicClient({ transport: http(opts.rpcUrl) });
+  let chainIdOk = false;
+  try {
+    const id = await client.getChainId();
+    checks.push({
+      name: "RPC reachable",
+      ok: true,
+      detail: opts.rpcUrl
+    });
+    chainIdOk = id === expectedChainId;
+    checks.push({
+      name: `Chain ID is ${expectedChainId}`,
+      ok: chainIdOk,
+      detail: `got ${id}`,
+      fix: chainIdOk ? void 0 : `Point KAGE_RPC_URL to chain ${expectedChainId} (or set KAGE_CHAIN_ID=${id}).`
+    });
+  } catch (err) {
+    checks.push({
+      name: "RPC reachable",
+      ok: false,
+      detail: err instanceof Error ? err.message : String(err),
+      fix: "Check KAGE_RPC_URL or your network connection."
+    });
+    checks.push({
+      name: `Chain ID is ${expectedChainId}`,
+      ok: false,
+      detail: "skipped (RPC unreachable)",
+      fix: "Fix RPC connectivity first."
+    });
+  }
+  if (opts.accountAddress && opts.accountAddress.startsWith("0x")) {
+    try {
+      const bal = await client.getBalance({
+        address: opts.accountAddress
+      });
+      const hasQor = bal > 0n;
+      checks.push({
+        name: "Account has test QOR",
+        ok: hasQor,
+        detail: `${formatEther(bal)} QOR`,
+        fix: hasQor ? void 0 : "Request testnet QOR from the Diana faucet."
+      });
+    } catch {
+      checks.push({
+        name: "Account has test QOR",
+        ok: false,
+        detail: "failed to query balance",
+        fix: "Check account address and RPC."
+      });
+    }
+  } else {
+    checks.push({
+      name: "Account has test QOR",
+      ok: false,
+      detail: "Account address not set",
+      fix: "Configure your account private key or KAGE_ACCOUNT_ADDRESS."
+    });
+  }
+  if (pqMode === "mock") {
+    checks.push({
+      name: "PQ key registered",
+      ok: true,
+      detail: "mock mode (MockPqVerifier)"
+    });
+  } else if (opts.accountAddress) {
+    try {
+      const status = await keyStatus(opts.accountAddress, {
+        restUrl: opts.restUrl
+      });
+      const ok = status === "registered";
+      checks.push({
+        name: "PQ key registered",
+        ok: opts.requireRegisteredPqKey === false ? true : ok,
+        detail: status,
+        fix: ok ? void 0 : "Run `kage register-key`."
+      });
+    } catch {
+      checks.push({
+        name: "PQ key registered",
+        ok: false,
+        detail: "REST check failed",
+        fix: "Check KAGE_REST_URL or run `kage register-key`."
+      });
+    }
+  } else {
+    checks.push({
+      name: "PQ key registered",
+      ok: false,
+      detail: "KAGE_ACCOUNT_ADDRESS not set",
+      fix: "Set KAGE_ACCOUNT_ADDRESS in .env."
+    });
+  }
+  if (pqMode === "mock") {
+    checks.push({
+      name: "EVM window open",
+      ok: true,
+      detail: "mock mode"
+    });
+  } else if (opts.accountAddress) {
+    try {
+      const win = await getEvmWindowStatus(opts.accountAddress, {
+        restUrl: opts.restUrl
+      });
+      const ok = Boolean(win.found && win.live);
+      checks.push({
+        name: "EVM window open",
+        ok: opts.requireEvmWindow === false ? true : ok,
+        detail: ok ? "active" : "closed or not found",
+        fix: ok ? void 0 : "Open an EVM authorization window before writes."
+      });
+    } catch {
+      checks.push({
+        name: "EVM window open",
+        ok: false,
+        detail: "REST check failed",
+        fix: "Check KAGE_REST_URL."
+      });
+    }
+  } else {
+    checks.push({
+      name: "EVM window open",
+      ok: false,
+      detail: "KAGE_ACCOUNT_ADDRESS not set",
+      fix: "Set KAGE_ACCOUNT_ADDRESS in .env."
+    });
+  }
+  if (opts.settlementAddress) {
+    try {
+      const code = await client.getCode({ address: opts.settlementAddress });
+      const ok = Boolean(code && code !== "0x");
+      checks.push({
+        name: "KageSettlement contract",
+        ok,
+        detail: ok ? opts.settlementAddress : "no bytecode at address",
+        fix: ok ? void 0 : "Deploy KageSettlement or update KAGE_SETTLEMENT_ADDRESS."
+      });
+    } catch {
+      checks.push({
+        name: "KageSettlement contract",
+        ok: false,
+        detail: "RPC error",
+        fix: "Check KAGE_SETTLEMENT_ADDRESS and RPC."
+      });
+    }
+  } else {
+    checks.push({
+      name: "KageSettlement contract",
+      ok: false,
+      detail: "KAGE_SETTLEMENT_ADDRESS not set",
+      fix: "Set KAGE_SETTLEMENT_ADDRESS in .env."
+    });
+  }
+  return checks;
+}
 
-export { KageSettlementAbi, buildBatch, buildChallenge, buildMandate, buildReceipt, buildRevocation, buildTree, checkBatch, checkV1, checkV2, checkV3, checkV4, checkV5, checkV6, ciphertextHash, createKageClient, ensureEvmWindow, explorerAddress, explorerTx, generateKeys, getEvmWindowStatus, hashHeader, hashLeaf, hashMandate, hashPair, keyStatus, nextLeaf, openEnvelope, openTask, registerKey, sealFor, sealTask, sign, signBatch, signLeaf, signMandate, signRevocation, verify, verifyBatchSig, verifyLeafSig, verifyMandate, verifyProof, verifyReceipt, verifyRevocation };
+export { KageSettlementAbi, buildBatch, buildChallenge, buildMandate, buildReceipt, buildRevocation, buildTree, checkBatch, checkV1, checkV2, checkV3, checkV4, checkV5, checkV6, ciphertextHash, createKageClient, ensureEvmWindow, explorerAddress, explorerTx, fetchKemPublicKey, generateKeys, getEvmWindowStatus, getPqMode, hashHeader, hashLeaf, hashMandate, hashPair, keyStatus, mockSign, mockVerify, nextLeaf, openEnvelope, openTask, qoreToEvmAddress, qoreToQorAddress, registerKey, runDoctorChecks, sealFor, sealTask, setPqMode, sign, signBatch, signLeaf, signMandate, signRevocation, verify, verifyBatchSig, verifyLeafSig, verifyMandate, verifyProof, verifyReceipt, verifyRevocation };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map

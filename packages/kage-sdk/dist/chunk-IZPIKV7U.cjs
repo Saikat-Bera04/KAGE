@@ -270,6 +270,129 @@ function parseBytesField(value) {
   if (value instanceof Uint8Array) return value;
   return viem.hexToBytes(value.startsWith("0x") ? value : `0x${value}`);
 }
+function assertHex32(value, field) {
+  if (typeof value !== "string" || !viem.isHex(value) || value.length !== 66) {
+    throw new KageValidationError(`${field} must be a 32-byte hex string`, field);
+  }
+  return value.toLowerCase();
+}
+function encodeSignedLeafJson(leaf) {
+  return {
+    mandateId: leaf.mandateId,
+    seq: leaf.seq.toString(10),
+    recipient: leaf.recipient,
+    amount: leaf.amount.toString(10),
+    spentAfter: leaf.spentAfter.toString(10),
+    prevLeafHash: leaf.prevLeafHash,
+    taskRef: leaf.taskRef,
+    agentSig: viem.bytesToHex(leaf.agentSig.bytes),
+    hash: leaf.hash
+  };
+}
+function decodeSignedLeaf(raw) {
+  if (!raw || typeof raw !== "object") {
+    throw new KageValidationError("Leaf must be an object", "leaf");
+  }
+  const obj = raw;
+  const mandateId = assertHex32(obj.mandateId, "mandateId");
+  const prevLeafHash = assertHex32(obj.prevLeafHash, "prevLeafHash");
+  const taskRef = assertHex32(obj.taskRef, "taskRef");
+  const hash = assertHex32(obj.hash, "hash");
+  if (typeof obj.recipient !== "string" || !viem.isAddress(obj.recipient)) {
+    throw new KageValidationError("Invalid recipient address", "recipient");
+  }
+  let seq;
+  let amount;
+  let spentAfter;
+  try {
+    seq = parseBigIntField(obj.seq);
+    amount = parseBigIntField(obj.amount);
+    spentAfter = parseBigIntField(obj.spentAfter);
+  } catch {
+    throw new KageValidationError("seq, amount, and spentAfter must be valid integers", "leaf");
+  }
+  if (seq <= 0n || amount <= 0n || spentAfter < amount) {
+    throw new KageValidationError("Invalid seq/amount/spentAfter bounds", "leaf");
+  }
+  if (typeof obj.agentSig !== "string" || !viem.isHex(obj.agentSig)) {
+    throw new KageValidationError("agentSig must be hex bytes", "agentSig");
+  }
+  const sigBytes = viem.hexToBytes(obj.agentSig);
+  if (sigBytes.length !== ML_DSA_87_SIGNATURE_LENGTH) {
+    throw new KageValidationError(
+      `agentSig must be ${ML_DSA_87_SIGNATURE_LENGTH} bytes`,
+      "agentSig"
+    );
+  }
+  const leaf = {
+    mandateId,
+    seq,
+    recipient: obj.recipient,
+    amount,
+    spentAfter,
+    prevLeafHash,
+    taskRef
+  };
+  const agentSig = { alg: "ML-DSA-87", bytes: sigBytes };
+  const expectedHash = encodeSignedLeafHash(leaf, agentSig);
+  if (expectedHash.toLowerCase() !== hash.toLowerCase()) {
+    throw new KageValidationError("Leaf hash does not match signed leaf contents", "hash");
+  }
+  return {
+    ...leaf,
+    agentSig,
+    hash: expectedHash
+  };
+}
+function encodeBatchPayload(payload) {
+  const json = {
+    batchNo: payload.batchNo.toString(10),
+    leaves: payload.leaves.map(encodeSignedLeafJson),
+    agentKeys: payload.agentKeys
+  };
+  return new TextEncoder().encode(JSON.stringify(json));
+}
+function decodeBatchPayload(bytes) {
+  let parsed;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new KageValidationError("Batch payload is not valid JSON", "payload");
+  }
+  if (!parsed || typeof parsed !== "object") {
+    throw new KageValidationError("Batch payload must be an object", "payload");
+  }
+  const obj = parsed;
+  if (obj.batchNo === void 0 || !Array.isArray(obj.leaves)) {
+    throw new KageValidationError("Batch payload missing batchNo or leaves", "payload");
+  }
+  const batchNo = parseBigIntField(obj.batchNo);
+  const leaves = obj.leaves.map((l) => decodeSignedLeaf(l));
+  const agentKeys = {};
+  if (obj.agentKeys && typeof obj.agentKeys === "object") {
+    for (const [k, v] of Object.entries(obj.agentKeys)) {
+      if (typeof v !== "string" || !viem.isHex(v)) {
+        throw new KageValidationError(`Invalid agent key for ${k}`, "agentKeys");
+      }
+      const pkBytes = viem.hexToBytes(v);
+      if (pkBytes.length !== ML_DSA_87_PUBLIC_KEY_LENGTH) {
+        throw new KageValidationError(
+          `Agent key for ${k} must be ${ML_DSA_87_PUBLIC_KEY_LENGTH} bytes`,
+          "agentKeys"
+        );
+      }
+      agentKeys[k.toLowerCase()] = { alg: "ML-DSA-87", bytes: pkBytes };
+    }
+  }
+  return { batchNo, leaves, agentKeys };
+}
+function encodeBatchAad(batchNo, prevHeaderHash) {
+  const encoded = viem.encodeAbiParameters(
+    [{ type: "uint64" }, { type: "bytes32" }],
+    [batchNo, prevHeaderHash]
+  );
+  return viem.hexToBytes(encoded);
+}
 
 exports.BATCH_HEADER_TYPEHASH = BATCH_HEADER_TYPEHASH;
 exports.DEFAULT_CHALLENGE_WINDOW_SECONDS = DEFAULT_CHALLENGE_WINDOW_SECONDS;
@@ -304,11 +427,16 @@ exports.SIGNED_LEAF_TYPEHASH = SIGNED_LEAF_TYPEHASH;
 exports.VIOLATION_LABELS = VIOLATION_LABELS;
 exports.ZERO_ADDRESS = ZERO_ADDRESS;
 exports.ZERO_BYTES32 = ZERO_BYTES32;
+exports.decodeBatchPayload = decodeBatchPayload;
+exports.decodeSignedLeaf = decodeSignedLeaf;
+exports.encodeBatchAad = encodeBatchAad;
 exports.encodeBatchHeaderStructHash = encodeBatchHeaderStructHash;
+exports.encodeBatchPayload = encodeBatchPayload;
 exports.encodeLeafStructHash = encodeLeafStructHash;
 exports.encodeMandateStructHash = encodeMandateStructHash;
 exports.encodeRevocationStructHash = encodeRevocationStructHash;
 exports.encodeSignedLeafHash = encodeSignedLeafHash;
+exports.encodeSignedLeafJson = encodeSignedLeafJson;
 exports.fromHexBytes = fromHexBytes;
 exports.hashBytes = hashBytes;
 exports.hashRecipients = hashRecipients;
@@ -317,5 +445,5 @@ exports.parseBytesField = parseBytesField;
 exports.serializeJson = serializeJson;
 exports.signingDigest = signingDigest;
 exports.toHexBytes = toHexBytes;
-//# sourceMappingURL=chunk-L7IW3BUO.cjs.map
-//# sourceMappingURL=chunk-L7IW3BUO.cjs.map
+//# sourceMappingURL=chunk-IZPIKV7U.cjs.map
+//# sourceMappingURL=chunk-IZPIKV7U.cjs.map

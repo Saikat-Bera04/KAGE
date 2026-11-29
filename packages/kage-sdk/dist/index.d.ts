@@ -1,4 +1,5 @@
-import { V as ViolationCode, H as Hex, A as Address, B as BatchHeader, a as ActionLeaf, M as Mandate, R as Revocation, P as PqSignature, K as KeyBundle, b as PqSecretKey, c as PqPublicKey, d as MandateInput, S as SignedMandate, e as SignedRevocation, f as SignedLeaf, g as SignedBatch, h as Violation, C as ChallengeArgs, i as SealedEnvelope, j as KemSecretKey, k as KemPublicKey, T as TxResult, l as ReceiptCheck, m as Receipt } from './types-ClpVHYTU.js';
+import { V as ViolationCode, H as Hex, A as Address, S as SignedLeaf, P as PqPublicKey, B as BatchHeader, a as ActionLeaf, M as Mandate, R as Revocation, b as PqSignature, c as SignedLeafJSON, K as KeyBundle, d as PqMode, e as PqSecretKey, f as MandateInput, g as SignedMandate, h as SignedRevocation, i as SignedBatch, j as Violation, C as ChallengeArgs, k as SealedEnvelope, l as KemPublicKey, m as KemSecretKey, T as TxResult, n as ReceiptCheck, o as Receipt } from './types-CRBmaTq4.js';
+export { p as BatchPayload } from './types-CRBmaTq4.js';
 import * as _qorechain_sdk from '@qorechain/sdk';
 import { openEvmWindowMsg, ensurePqcRegistered, EvmWindow } from '@qorechain/sdk';
 import * as _cosmjs_proto_signing from '@cosmjs/proto-signing';
@@ -88,15 +89,38 @@ declare function fromHexBytes(hex: Hex): Uint8Array;
 declare function serializeJson(value: unknown, space?: number): string;
 declare function parseBigIntField(value: string | number | bigint): bigint;
 declare function parseBytesField(value: string | Uint8Array): Uint8Array;
+declare function encodeSignedLeafJson(leaf: SignedLeaf): SignedLeafJSON;
+declare function decodeSignedLeaf(raw: unknown): SignedLeaf;
+declare function encodeBatchPayload(payload: {
+    batchNo: bigint;
+    leaves: SignedLeaf[];
+    agentKeys: Record<string, Hex>;
+}): Uint8Array;
+declare function decodeBatchPayload(bytes: Uint8Array): {
+    batchNo: bigint;
+    leaves: SignedLeaf[];
+    agentKeys: Record<string, PqPublicKey>;
+};
+declare function encodeBatchAad(batchNo: bigint, prevHeaderHash: Hex): Uint8Array;
 
 declare function qoreBuildOpenEvmWindowMsg(params: Parameters<typeof openEvmWindowMsg>[0]): _cosmjs_proto_signing.EncodeObject;
 declare function qoreEnsurePqcRegistered(txClient: Parameters<typeof ensurePqcRegistered>[0], opts: Parameters<typeof ensurePqcRegistered>[1]): Promise<_qorechain_sdk.EnsurePqcRegisteredResult>;
+declare function qoreToEvmAddress(qorAddress: string): string;
+declare function qoreToQorAddress(evmAddress: string): string;
 
+declare function setPqMode(mode: PqMode): void;
+declare function getPqMode(): PqMode;
+declare function mockSign(digest: Hex | Uint8Array, publicKey: PqPublicKey | Uint8Array): PqSignature;
+declare function mockVerify(digest: Hex | Uint8Array, signature: PqSignature | Uint8Array, publicKey: PqPublicKey | Uint8Array): boolean;
 declare function generateKeys(): Promise<KeyBundle>;
 declare function sign(digest: Hex | Uint8Array, secretKey: PqSecretKey | Uint8Array, opts?: {
     hedged?: boolean;
+    mode?: PqMode;
+    publicKey?: PqPublicKey | Uint8Array;
 }): PqSignature;
-declare function verify(digest: Hex | Uint8Array, signature: PqSignature | Uint8Array, publicKey: PqPublicKey | Uint8Array): boolean;
+declare function verify(digest: Hex | Uint8Array, signature: PqSignature | Uint8Array, publicKey: PqPublicKey | Uint8Array, opts?: {
+    mode?: PqMode;
+}): boolean;
 declare function keyStatus(address: string, opts?: {
     restUrl?: string;
     fetch?: typeof globalThis.fetch;
@@ -178,7 +202,95 @@ declare function openEnvelope(env: SealedEnvelope | Uint8Array, memberSecretKey:
 declare function sealTask(text: string, agentKemKey: KemPublicKey, aad?: Uint8Array): Promise<SealedEnvelope>;
 declare function openTask(env: SealedEnvelope | Uint8Array, agentKemSecretKey: KemSecretKey | Uint8Array, aad?: Uint8Array): Promise<string>;
 declare function ciphertextHash(env: SealedEnvelope | Uint8Array): Hex;
+declare function fetchKemPublicKey(address: string, opts?: {
+    restUrl?: string;
+    fetch?: typeof globalThis.fetch;
+}): Promise<KemPublicKey | null>;
 
+interface TxOptions {
+    gasPrice?: bigint;
+    nonce?: number;
+}
+interface SubmitBatchOptions extends TxOptions {
+    operatorKey?: PqPublicKey;
+    ciphertext?: Uint8Array;
+}
+interface DryRunResult {
+    ok: boolean;
+    errorName?: string;
+    reason?: string;
+}
+type SettlementEvent = {
+    eventName: "MandateRegistered";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    mandateId: Hex;
+    asset: Address;
+} | {
+    eventName: "MandateRevoked";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    mandateId: Hex;
+    revokedAt: bigint;
+} | {
+    eventName: "OperatorBonded";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    operator: Address;
+    amount: bigint;
+} | {
+    eventName: "BatchSubmitted";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    batchNo: bigint;
+    headerHash: Hex;
+    actionRoot: Hex;
+    ciphertextHash: Hex;
+} | {
+    eventName: "CiphertextPosted";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    batchNo: bigint;
+    ciphertextHash: Hex;
+    ciphertext: Hex;
+} | {
+    eventName: "BatchRejected" | "BatchChallenged";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    batchNo: bigint;
+    violationCode: number;
+    leafIndex: number;
+} | {
+    eventName: "OperatorSlashed";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    operator: Address;
+    batchNo: bigint;
+    amount: bigint;
+} | {
+    eventName: "BatchFinalized";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    batchNo: bigint;
+    headerHash: Hex;
+} | {
+    eventName: "Withdrawn";
+    blockNumber: bigint;
+    logIndex: number;
+    txHash: Hex;
+    batchNo: bigint;
+    leafHash: Hex;
+    recipient: Address;
+    amount: bigint;
+};
 interface KageClientConfig {
     rpcUrl?: string;
     settlementAddress: Address;
@@ -255,13 +367,31 @@ interface KageClient {
     getBatch(batchNo: bigint): Promise<OnChainBatch>;
     isLeafPaid(leafHash: Hex): Promise<boolean>;
     challengeWindow(): Promise<bigint>;
+    getHead(): Promise<{
+        batchNo: bigint;
+        headerHash: Hex;
+    }>;
+    getOperatorBond(operator: Address): Promise<{
+        bond: bigint;
+        minBond: bigint;
+    }>;
+    getBatchCiphertext(batchNo: bigint, opts?: {
+        fromBlock?: bigint;
+        toBlock?: bigint;
+    }): Promise<Uint8Array | null>;
+    scanEvents(opts: {
+        fromBlock: bigint;
+        toBlock?: bigint;
+        chunkSize?: bigint;
+    }): Promise<SettlementEvent[]>;
+    dryRunChallenge(args: ChallengeArgs): Promise<DryRunResult>;
     registerMandate(mandate: SignedMandate): Promise<TxResult>;
     revokeMandate(revocation: SignedRevocation): Promise<TxResult>;
     bondOperator(amountWei: bigint): Promise<TxResult>;
-    submitBatch(batch: SignedBatch): Promise<TxResult>;
-    challengeViolation(args: ChallengeArgs): Promise<TxResult>;
-    finalize(batchNo: bigint): Promise<TxResult>;
-    withdraw(batchNo: bigint, leafIndex: number, leaf: SignedLeaf, proof: Hex[]): Promise<TxResult>;
+    submitBatch(batch: SignedBatch, opts?: SubmitBatchOptions): Promise<TxResult>;
+    challengeViolation(args: ChallengeArgs, txOpts?: TxOptions): Promise<TxResult>;
+    finalize(batchNo: bigint, txOpts?: TxOptions): Promise<TxResult>;
+    withdraw(batchNo: bigint, leafIndex: number, leaf: SignedLeaf, proof: Hex[], txOpts?: TxOptions): Promise<TxResult>;
     reclaim(mandateId: Hex): Promise<TxResult>;
     watch(callbacks: WatchCallbacks): () => void;
 }
@@ -284,6 +414,24 @@ declare function buildReceipt(taskRef: Hex, batch: SignedBatch, txs: Receipt["tx
     mandateId?: Hex;
 }): Receipt;
 declare function verifyReceipt(receipt: Receipt, client: ReceiptChainReader, opts?: VerifyReceiptOptions): Promise<Receipt>;
+
+interface DoctorCheck {
+    name: string;
+    ok: boolean;
+    detail: string;
+    fix?: string;
+}
+interface DoctorOptions {
+    rpcUrl: string;
+    restUrl: string;
+    chainId?: number;
+    settlementAddress?: Address;
+    accountAddress?: string;
+    pqMode?: PqMode;
+    requireEvmWindow?: boolean;
+    requireRegisteredPqKey?: boolean;
+}
+declare function runDoctorChecks(opts: DoctorOptions): Promise<DoctorCheck[]>;
 
 declare const KageSettlementAbi: readonly [{
     readonly type: "function";
@@ -554,6 +702,36 @@ declare const KageSettlementAbi: readonly [{
     }];
     readonly stateMutability: "view";
 }, {
+    readonly type: "function";
+    readonly name: "latestBatchNo";
+    readonly inputs: readonly [];
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly type: "uint64";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly name: "minBond";
+    readonly inputs: readonly [];
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly name: "operatorBond";
+    readonly inputs: readonly [{
+        readonly name: "operator";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
     readonly type: "event";
     readonly name: "MandateRegistered";
     readonly inputs: readonly [{
@@ -607,6 +785,38 @@ declare const KageSettlementAbi: readonly [{
     }, {
         readonly name: "ciphertextHash";
         readonly type: "bytes32";
+        readonly indexed: false;
+    }];
+}, {
+    readonly type: "event";
+    readonly name: "CiphertextPosted";
+    readonly inputs: readonly [{
+        readonly name: "batchNo";
+        readonly type: "uint64";
+        readonly indexed: true;
+    }, {
+        readonly name: "ciphertextHash";
+        readonly type: "bytes32";
+        readonly indexed: false;
+    }, {
+        readonly name: "ciphertext";
+        readonly type: "bytes";
+        readonly indexed: false;
+    }];
+}, {
+    readonly type: "event";
+    readonly name: "BatchRejected";
+    readonly inputs: readonly [{
+        readonly name: "batchNo";
+        readonly type: "uint64";
+        readonly indexed: true;
+    }, {
+        readonly name: "violationCode";
+        readonly type: "uint8";
+        readonly indexed: false;
+    }, {
+        readonly name: "leafIndex";
+        readonly type: "uint32";
         readonly indexed: false;
     }];
 }, {
@@ -675,4 +885,4 @@ declare const KageSettlementAbi: readonly [{
     }];
 }];
 
-export { ActionLeaf, Address, BATCH_HEADER_TYPEHASH, BatchHeader, type BuildBatchInput, ChallengeArgs, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, EXPLORER_BASE_URL, Hex, type KageClient, type KageClientConfig, KageError, type KageErrorCode, KageNetworkError, KageSealError, KageSettlementAbi, KageSignatureError, KageTxError, KageValidationError, KemPublicKey, KemSecretKey, KeyBundle, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, Mandate, type MandateHistory, MandateInput, type MerkleTree, type NextLeafParams, NotReadyError, type OnChainBatch, type OnChainMandate, PqPublicKey, PqSecretKey, PqSignature, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, Receipt, type ReceiptChainReader, ReceiptCheck, Revocation, SDK_VERSION, SIGNED_LEAF_TYPEHASH, SealedEnvelope, SignedBatch, SignedLeaf, SignedMandate, SignedRevocation, type SigningDomain, TxResult, VIOLATION_LABELS, type VerifyReceiptOptions, Violation, ViolationCode, type WatchCallbacks, ZERO_ADDRESS, ZERO_BYTES32, buildBatch, buildChallenge, buildMandate, buildReceipt, buildRevocation, buildTree, checkBatch, checkV1, checkV2, checkV3, checkV4, checkV5, checkV6, ciphertextHash, createKageClient, encodeBatchHeaderStructHash, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, ensureEvmWindow, explorerAddress, explorerTx, fromHexBytes, generateKeys, getEvmWindowStatus, hashBytes, hashHeader, hashLeaf, hashMandate, hashPair, hashRecipients, keyStatus, nextLeaf, openEnvelope, openTask, parseBigIntField, parseBytesField, registerKey, sealFor, sealTask, serializeJson, sign, signBatch, signLeaf, signMandate, signRevocation, signingDigest, toHexBytes, verify, verifyBatchSig, verifyLeafSig, verifyMandate, verifyProof, verifyReceipt, verifyRevocation };
+export { ActionLeaf, Address, BATCH_HEADER_TYPEHASH, BatchHeader, type BuildBatchInput, ChallengeArgs, DEFAULT_CHALLENGE_WINDOW_SECONDS, DIANA_CHAIN_ID, DIANA_COSMOS_CHAIN_ID, DIANA_DEFAULT_EVM_RPC, DIANA_DEFAULT_REST, DIANA_DEFAULT_RPC, DOMAIN_TYPEHASH, type DoctorCheck, type DoctorOptions, type DryRunResult, EXPLORER_BASE_URL, Hex, type KageClient, type KageClientConfig, KageError, type KageErrorCode, KageNetworkError, KageSealError, KageSettlementAbi, KageSignatureError, KageTxError, KageValidationError, KemPublicKey, KemSecretKey, KeyBundle, LEAF_TYPEHASH, MANDATE_TYPEHASH, MAX_MANDATE_RECIPIENTS, ML_DSA_87_PUBLIC_KEY_LENGTH, ML_DSA_87_SECRET_KEY_LENGTH, ML_DSA_87_SIGNATURE_LENGTH, ML_KEM_1024_PUBLIC_KEY_LENGTH, ML_KEM_1024_SECRET_KEY_LENGTH, Mandate, type MandateHistory, MandateInput, type MerkleTree, type NextLeafParams, NotReadyError, type OnChainBatch, type OnChainMandate, PqMode, PqPublicKey, PqSecretKey, PqSignature, QORESEA_PURPOSE_BATCH, QORESEA_PURPOSE_TASK, RECEIPT_CHECK_LABELS, REVOCATION_TYPEHASH, Receipt, type ReceiptChainReader, ReceiptCheck, Revocation, SDK_VERSION, SIGNED_LEAF_TYPEHASH, SealedEnvelope, type SettlementEvent, SignedBatch, SignedLeaf, SignedLeafJSON, SignedMandate, SignedRevocation, type SigningDomain, type SubmitBatchOptions, type TxOptions, TxResult, VIOLATION_LABELS, type VerifyReceiptOptions, Violation, ViolationCode, type WatchCallbacks, ZERO_ADDRESS, ZERO_BYTES32, buildBatch, buildChallenge, buildMandate, buildReceipt, buildRevocation, buildTree, checkBatch, checkV1, checkV2, checkV3, checkV4, checkV5, checkV6, ciphertextHash, createKageClient, decodeBatchPayload, decodeSignedLeaf, encodeBatchAad, encodeBatchHeaderStructHash, encodeBatchPayload, encodeLeafStructHash, encodeMandateStructHash, encodeRevocationStructHash, encodeSignedLeafHash, encodeSignedLeafJson, ensureEvmWindow, explorerAddress, explorerTx, fetchKemPublicKey, fromHexBytes, generateKeys, getEvmWindowStatus, getPqMode, hashBytes, hashHeader, hashLeaf, hashMandate, hashPair, hashRecipients, keyStatus, mockSign, mockVerify, nextLeaf, openEnvelope, openTask, parseBigIntField, parseBytesField, qoreToEvmAddress, qoreToQorAddress, registerKey, runDoctorChecks, sealFor, sealTask, serializeJson, setPqMode, sign, signBatch, signLeaf, signMandate, signRevocation, signingDigest, toHexBytes, verify, verifyBatchSig, verifyLeafSig, verifyMandate, verifyProof, verifyReceipt, verifyRevocation };

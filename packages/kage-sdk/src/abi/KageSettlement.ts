@@ -166,6 +166,27 @@ export const KageSettlementAbi = [
     stateMutability: "view",
   },
   {
+    type: "function",
+    name: "latestBatchNo",
+    inputs: [],
+    outputs: [{ name: "", type: "uint64" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "minBond",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "operatorBond",
+    inputs: [{ name: "operator", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
+  },
+  {
     type: "event",
     name: "MandateRegistered",
     inputs: [
@@ -197,6 +218,24 @@ export const KageSettlementAbi = [
       { name: "headerHash", type: "bytes32", indexed: true },
       { name: "actionRoot", type: "bytes32", indexed: false },
       { name: "ciphertextHash", type: "bytes32", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "CiphertextPosted",
+    inputs: [
+      { name: "batchNo", type: "uint64", indexed: true },
+      { name: "ciphertextHash", type: "bytes32", indexed: false },
+      { name: "ciphertext", type: "bytes", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "BatchRejected",
+    inputs: [
+      { name: "batchNo", type: "uint64", indexed: true },
+      { name: "violationCode", type: "uint8", indexed: false },
+      { name: "leafIndex", type: "uint32", indexed: false },
     ],
   },
   {
