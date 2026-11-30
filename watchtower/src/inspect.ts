@@ -114,6 +114,10 @@ export async function inspectWatchedBatch(
   const violations = checkBatch(signedBatch, mandatesMap, {
     lastLeafByMandate,
     revokedAtByMandate,
+    domain: {
+      chainId: client.chainId,
+      settlementAddress: client.settlementAddress,
+    },
   });
 
   if (violations.length === 0) {
@@ -129,7 +133,9 @@ export async function inspectWatchedBatch(
   }
 
   const sorted = sortViolationsByPriority(violations);
-  const challenges = sorted.map((v) => buildChallenge(v, signedBatch));
+  const challenges = sorted.map((v) =>
+    attachCrossBatchSecond(buildChallenge(v, signedBatch), batch, store),
+  );
   batch.inspected = true;
   await store.save();
 
@@ -139,4 +145,48 @@ export async function inspectWatchedBatch(
     violations: sorted,
     challenges,
   };
+}
+
+/**
+ * A V5 break against a leaf from an earlier batch (fork: same seq, different hash;
+ * or a broken link to the previous leaf) can only be proven on chain with that
+ * second leaf and its Merkle proof. buildChallenge only sees the current batch, so
+ * look the partner leaf up in batches this watchtower has already decrypted.
+ */
+export function attachCrossBatchSecond(
+  args: ChallengeArgs,
+  batch: WatchedBatch,
+  store: WatchtowerStore,
+): ChallengeArgs {
+  if (args.violationCode !== "V5" || args.secondLeaf || args.leaf.seq <= 1n) {
+    return args;
+  }
+  const leaf = args.leaf;
+  const others = Object.values(store.state.batches)
+    .filter(
+      (b) =>
+        b !== batch &&
+        b.batchNo < batch.batchNo &&
+        (b.status === "pending" || b.status === "final") &&
+        b.leaves.length > 0,
+    )
+    .sort((a, b) => (a.batchNo > b.batchNo ? -1 : 1));
+  for (const other of others) {
+    const idx = other.leaves.findIndex(
+      (l) =>
+        l.mandateId.toLowerCase() === leaf.mandateId.toLowerCase() &&
+        ((l.seq === leaf.seq && l.hash.toLowerCase() !== leaf.hash.toLowerCase()) ||
+          l.hash.toLowerCase() === leaf.prevLeafHash.toLowerCase()),
+    );
+    if (idx < 0) continue;
+    const tree = buildTree(other.leaves.map((l) => l.hash));
+    return {
+      ...args,
+      secondLeaf: other.leaves[idx],
+      secondLeafIndex: idx,
+      secondProof: tree.proof(idx),
+      secondBatchNo: other.batchNo,
+    };
+  }
+  return args;
 }

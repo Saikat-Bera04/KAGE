@@ -50,7 +50,15 @@ export async function cutBatchCandidate(opts: {
   );
   if (selected.length === 0) return null;
 
-  const submittedAt = BigInt(Math.floor(Date.now() / 1000) - 5);
+  // The contract requires block.timestamp - 300 <= submittedAt <= block.timestamp,
+  // so stamp the header from chain time rather than the local clock.
+  let chainNow: bigint;
+  try {
+    chainNow = await chain.client.getChainTime();
+  } catch {
+    chainNow = BigInt(Math.floor(Date.now() / 1000));
+  }
+  const submittedAt = chainNow - 2n;
   const batchNo = store.state.head.batchNo + 1n;
   const prevHeaderHash = store.state.head.headerHash;
 
@@ -95,7 +103,14 @@ export async function cutBatchCandidate(opts: {
           leaves,
         },
         mandates,
-        { lastLeafByMandate, revokedAtByMandate },
+        {
+          lastLeafByMandate,
+          revokedAtByMandate,
+          domain: {
+            chainId: config.chainId,
+            settlementAddress: config.settlementAddress,
+          },
+        },
       );
 
       if (violations.length === 0) {

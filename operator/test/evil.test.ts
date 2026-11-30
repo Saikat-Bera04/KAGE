@@ -101,7 +101,7 @@ describe("operator evil demo endpoints", () => {
     );
     const badLeaf = await signLeaf(
       nextLeaf(null, mandate, {
-        recipient: "0xA77ac40000000000000000000000000000000001",
+        recipient: "0xa77AC40000000000000000000000000000000001",
         amount: 90n,
         taskRef: keccak256(toBytes("evil-task")),
       }),

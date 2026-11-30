@@ -3,6 +3,8 @@ import { KageError } from "../errors.js";
 import { runDoctor } from "./commands/doctor.js";
 import { runHome } from "./commands/home.js";
 import { runKeygen } from "./commands/keygen.js";
+import { runLeaf } from "./commands/leaf.js";
+import { runTask } from "./commands/task.js";
 import { runMandate } from "./commands/mandate.js";
 import { runRegisterKey } from "./commands/register-key.js";
 import { runVerify } from "./commands/verify.js";
@@ -20,6 +22,12 @@ Usage:
   kage mandate create|show|revoke   Manage spending mandates
   kage verify <receipt.json>        Verify a task receipt (7 checks)
 
+JSON commands (one JSON object on stdin, one on stdout; errors as {"error":{...}}, exit 1):
+  kage task open --keys <file>      { envelope }  -> { taskRef, text }
+  kage task seal --to <address>     { text }      -> { envelope, taskRef }
+                 [--to-keys <file>]               (KEM key from a key file instead of the registry)
+  kage leaf sign --keys <file>      { mandateId, recipient, amount, taskRef, next } -> { leaf, agentKey }
+
 Flags:
   --json                            Machine-readable JSON output
   --quiet, -q                       Suppress non-essential output
@@ -27,6 +35,7 @@ Flags:
   --rpc <url>                       Override EVM RPC URL
   --address <settlement>            Override KageSettlement address
   --keys <file>                     Override keys file path
+  --chain-id <id>                   Override chain id (default 9800)
   -h, --help                        Show help
   -v, --version                     Show version
 `);
@@ -60,7 +69,9 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (!config.json && !config.quiet) {
+  // Machine commands: no header, no colour, JSON only.
+  const isJsonCommand = command === "task" || command === "leaf";
+  if (!config.json && !config.quiet && !isJsonCommand) {
     printCommandHeader(command, color);
   }
 
@@ -80,7 +91,16 @@ async function main(): Promise<void> {
       code = await runRegisterKey(config, color);
       break;
     case "mandate":
-      code = await runMandate(rest[0], rest.slice(1), config, color);
+      code = await runMandate(rest[0], rest.slice(1), config, color, flags.options);
+      break;
+    case "task":
+      code = await runTask(rest[0], config, {
+        to: typeof flags.options.to === "string" ? flags.options.to : undefined,
+        toKeys: typeof flags.options["to-keys"] === "string" ? flags.options["to-keys"] : undefined,
+      });
+      break;
+    case "leaf":
+      code = await runLeaf(rest[0], config);
       break;
     case "verify":
       code = await runVerify(rest[0], config, color);

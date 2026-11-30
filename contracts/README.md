@@ -33,7 +33,7 @@ DIANA_RPC=https://evm-testnet.qore.host forge test --fork-url $DIANA_RPC --match
 ## Deploying to Diana
 
 1. Ensure the deployer has a registered PQ key and open EVM window (`kage register-key` then `kage doctor`).
-2. Copy `.env.example` to `.env` and fill in `DEPLOYER_PRIVATE_KEY`, `OPERATOR_PRIVATE_KEY`, `DEMO_USER_ADDRESS`.
+2. Copy `.env.example` to `.env` and fill in `DEPLOYER_PRIVATE_KEY` and `DEMO_USER_ADDRESS` (the operator bonds itself with its real ML-DSA-87 key on start-up, `AUTO_BOND=1`).
 3. Run:
    ```bash
    forge build && forge test

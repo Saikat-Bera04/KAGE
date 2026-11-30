@@ -3,23 +3,21 @@ pragma solidity ^0.8.24;
 
 import {Script} from "forge-std/Script.sol";
 import {MockUSDC} from "../src/token/MockUSDC.sol";
-import {KageSettlement} from "../src/KageSettlement.sol";
 
+/// @notice Mints demo mUSDC to the demo user.
+/// @dev The operator is NOT bonded here: bondOperator stores keccak256(operatorKey) and every
+///      submitBatch must present that exact ML-DSA-87 key, so the operator bonds itself with its
+///      real key on start-up (AUTO_BOND=1). Bonding a placeholder key here would lock the slot.
 contract DemoSeed is Script {
     function run() external {
-        uint256 operatorKey = vm.envUint("OPERATOR_PRIVATE_KEY");
+        uint256 funderKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address demoUser = vm.envAddress("DEMO_USER_ADDRESS");
 
         string memory deployJson = vm.readFile("./deployments/diana.json");
         address usdcAddr = vm.parseJsonAddress(deployJson, ".mockUsdc");
-        address settlementAddr = vm.parseJsonAddress(deployJson, ".kageSettlement");
 
-        bytes memory opPqKey = new bytes(2592);
-        for (uint256 i = 0; i < 2592; i++) opPqKey[i] = 0x33;
-
-        vm.startBroadcast(operatorKey);
+        vm.startBroadcast(funderKey);
         MockUSDC(usdcAddr).mint(demoUser, 1000e6);
-        KageSettlement(settlementAddr).bondOperator{value: 20 ether}(opPqKey);
         vm.stopBroadcast();
     }
 }

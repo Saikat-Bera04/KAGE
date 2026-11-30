@@ -82,6 +82,16 @@ export async function applyWatchtowerEvents(opts: {
       store.state.revokedAtByMandate[mKey] = ev.revokedAt;
     } else if (ev.eventName === "BatchSubmitted") {
       const key = ev.batchNo.toString(10);
+      // KageSettlement reuses a batch number after a rejection resets the head:
+      // keep the rejected record as evidence under a suffixed key.
+      const previous = store.state.batches[key];
+      if (
+        previous &&
+        previous.headerHash.toLowerCase() !== ev.headerHash.toLowerCase()
+      ) {
+        store.state.batches[`${key}~${previous.headerHash.slice(2, 10)}`] = previous;
+        delete store.state.batches[key];
+      }
       if (!store.state.batches[key]) {
         const onChain = await client.getBatch(ev.batchNo);
         const batch: WatchedBatch = {
@@ -197,10 +207,7 @@ export async function applyWatchtowerEvents(opts: {
           });
         }
       }
-    } else if (
-      ev.eventName === "BatchRejected" ||
-      ev.eventName === "BatchChallenged"
-    ) {
+    } else if (ev.eventName === "BatchRejected") {
       const batch = store.state.batches[ev.batchNo.toString(10)];
       if (batch) {
         batch.status = "rejected";

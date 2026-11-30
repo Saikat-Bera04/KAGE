@@ -8,9 +8,25 @@ import { MandatePanel } from "@/components/dashboard/MandatePanel";
 import { ReceiptPanel } from "@/components/dashboard/ReceiptPanel";
 import { TaskBox } from "@/components/dashboard/TaskBox";
 import { TopBar } from "@/components/dashboard/TopBar";
+import { getKageMode } from "@/lib/kage";
 import { useKage } from "@/lib/useKage";
+import dynamic from "next/dynamic";
+
+// Wallet providers (wagmi + RainbowKit + QoreX) are browser-only and live-mode only.
+const LiveProviders = dynamic(() => import("./providers").then((m) => m.KageProviders), {
+  ssr: false,
+});
 
 export default function DashboardPage() {
+  if (getKageMode() !== "live") return <Dashboard />;
+  return (
+    <LiveProviders live>
+      <Dashboard />
+    </LiveProviders>
+  );
+}
+
+function Dashboard() {
   const {
     state,
     loading,
@@ -106,6 +122,7 @@ export default function DashboardPage() {
         walletConnected={state?.walletConnected ?? false}
         walletAddress={state?.walletAddress ?? null}
         onConnect={handleConnect}
+        reconnecting={state?.reconnecting ?? false}
       />
 
       <main className="wrap dash-main">
@@ -132,6 +149,16 @@ export default function DashboardPage() {
           <p className="quiet-note">{state.liveNotice}</p>
         )}
 
+        {state?.serviceErrors?.map((msg) => (
+          <div className="inline-error" role="alert" key={msg}>
+            <span>{msg}</span>
+          </div>
+        ))}
+
+        {state?.live?.sealNote && (
+          <p className="quiet-note">{state.live.sealNote}</p>
+        )}
+
         {walletError && (
           <div className="inline-error" role="alert">
             <span>{walletError}</span>
@@ -147,6 +174,7 @@ export default function DashboardPage() {
               now={now}
               onCreate={createMandate}
               onRevoke={revokeMandate}
+              live={state?.live}
             />
             <TaskBox
               mandate={state?.mandate ?? null}

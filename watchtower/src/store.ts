@@ -21,7 +21,9 @@ export type AlertKind =
   | "slashed"
   | "finalized"
   | "withdrawn"
-  | "invalid-payload";
+  | "invalid-payload"
+  /** A rule break was found off-chain but no challenge the contract accepts exists. */
+  | "breach-unprovable";
 
 export interface WatchtowerAlert {
   id: string;
@@ -50,17 +52,31 @@ export interface WatchedBatch {
   finalizeTxHash?: Hex;
 }
 
-interface SerializedMandateCache {
-  userKey: Hex;
-  agentKey: Hex;
-  asset: Address;
-  recipients: Address[];
-  perTxCap: string;
-  totalCap: string;
-  validFrom: string;
-  expiresAt: string;
-  revokedAt: string;
-  active: boolean;
+const MANDATE_BIGINT_FIELDS = [
+  "perTxCap",
+  "totalCap",
+  "validFrom",
+  "expiresAt",
+  "revokedAt",
+  "deposited",
+  "paid",
+] as const;
+
+type SerializedMandateCache = Omit<
+  OnChainMandate,
+  (typeof MANDATE_BIGINT_FIELDS)[number] | "recipients"
+> & { recipients: Address[] } & Record<(typeof MANDATE_BIGINT_FIELDS)[number], string>;
+
+function serializeMandate(m: OnChainMandate): SerializedMandateCache {
+  const out = { ...m, recipients: [...m.recipients] } as unknown as Record<string, unknown>;
+  for (const f of MANDATE_BIGINT_FIELDS) out[f] = (m[f] ?? 0n).toString(10);
+  return out as SerializedMandateCache;
+}
+
+function deserializeMandate(raw: SerializedMandateCache): OnChainMandate {
+  const out = { ...raw } as unknown as Record<string, unknown>;
+  for (const f of MANDATE_BIGINT_FIELDS) out[f] = BigInt(raw[f] ?? "0");
+  return out as unknown as OnChainMandate;
 }
 
 interface SerializedWatchedBatch {
@@ -148,18 +164,7 @@ function serializeState(state: WatchtowerState): SerializedWatchtowerState {
   }
   const mandates: Record<string, SerializedMandateCache> = {};
   for (const [k, m] of Object.entries(state.mandates)) {
-    mandates[k] = {
-      userKey: m.userKey,
-      agentKey: m.agentKey,
-      asset: m.asset,
-      recipients: [...m.recipients],
-      perTxCap: m.perTxCap.toString(10),
-      totalCap: m.totalCap.toString(10),
-      validFrom: m.validFrom.toString(10),
-      expiresAt: m.expiresAt.toString(10),
-      revokedAt: m.revokedAt.toString(10),
-      active: m.active,
-    };
+    mandates[k] = serializeMandate(m);
   }
   const revokedAtByMandate: Record<string, string> = {};
   for (const [k, v] of Object.entries(state.revokedAtByMandate)) {
@@ -209,18 +214,7 @@ function deserializeState(raw: SerializedWatchtowerState): WatchtowerState {
   }
   const mandates: Record<string, OnChainMandate> = {};
   for (const [k, m] of Object.entries(raw.mandates ?? {})) {
-    mandates[k] = {
-      userKey: m.userKey,
-      agentKey: m.agentKey,
-      asset: m.asset,
-      recipients: m.recipients,
-      perTxCap: BigInt(m.perTxCap),
-      totalCap: BigInt(m.totalCap),
-      validFrom: BigInt(m.validFrom),
-      expiresAt: BigInt(m.expiresAt),
-      revokedAt: BigInt(m.revokedAt),
-      active: m.active,
-    };
+    mandates[k] = deserializeMandate(m);
   }
   const revokedAtByMandate: Record<string, bigint> = {};
   for (const [k, v] of Object.entries(raw.revokedAtByMandate ?? {})) {

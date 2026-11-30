@@ -6,6 +6,7 @@ import {
 } from "@kage/sdk";
 import type { BuiltBatchCandidate } from "./batcher.js";
 import type { OperatorChain } from "./chain.js";
+import { archiveReplacedBatch } from "./chain.js";
 import type { OperatorConfig } from "./config.js";
 import { formatHashLink, type Logger } from "./log.js";
 import type { OperatorStore } from "./store.js";
@@ -85,6 +86,7 @@ export class Submitter {
         candidate.header,
         candidate.leaves,
         keys.dsa.secretKey,
+        { chainId: config.chainId, settlementAddress: config.settlementAddress },
       );
 
       let lastErr: unknown;
@@ -108,6 +110,11 @@ export class Submitter {
             batchNo: candidate.batchNo,
             headerHash: signedBatch.headerHash,
           };
+          archiveReplacedBatch(
+            store,
+            candidate.batchNo.toString(10),
+            signedBatch.headerHash,
+          );
           store.state.batches[candidate.batchNo.toString(10)] = {
             batchNo: candidate.batchNo,
             header: candidate.header,

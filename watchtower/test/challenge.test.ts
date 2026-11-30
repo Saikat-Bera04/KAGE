@@ -22,7 +22,7 @@ import { createLogger } from "../src/log.js";
 import { WatchtowerStore, type WatchedBatch } from "../src/store.js";
 
 const ASSET: Address = "0x1111111111111111111111111111111111111111";
-const EVIL_RECIP: Address = "0xA77ac40000000000000000000000000000000001";
+const EVIL_RECIP: Address = "0xa77AC40000000000000000000000000000000001";
 
 describe("watchtower challenge", () => {
   let tmpDir = "";

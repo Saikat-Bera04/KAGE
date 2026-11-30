@@ -1,0 +1,29 @@
+{
+  "name": "@kage/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Filmable demo scripts for Kage: honest run, attack run, adversarial checks, status",
+  "engines": { "node": ">=20" },
+  "bin": { "kage-demo": "./src/bin.ts" },
+  "scripts": {
+    "demo:honest": "tsx src/demo-honest.ts",
+    "demo:attack": "tsx src/demo-attack.ts",
+    "demo:attacks": "tsx src/attacks.ts",
+    "demo:status": "tsx src/status.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kage/sdk": "^0.1.0",
+    "picocolors": "^1.1.1",
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -20,6 +20,8 @@ export interface OperatorConfig {
   keysFile: string;
   privateKey: Hex;
   watchtowerAddress: Address;
+  /** Optional key file whose kem.publicKey is used for WATCHTOWER_ADDRESS (registry fallback). */
+  watchtowerKemKeyFile?: string;
   pqMode: PqMode;
   port: number;
   corsOrigin: string;
@@ -28,6 +30,8 @@ export interface OperatorConfig {
   batchMaxLeaves: number;
   maxPayloadBytes: number;
   demoMode: boolean;
+  /** Bond minBond on start-up (and on /v1/demo/rebond) if this operator is unbonded. */
+  autoBond: boolean;
   receiptsDir: string;
   dataDir: string;
   logFormat: "pretty" | "json";
@@ -107,14 +111,18 @@ export function loadOperatorConfig(
     keysFile: resolve(cwd, env("OPERATOR_KEYS_FILE") ?? "../.keys/operator.json"),
     privateKey: pkRaw.trim() as Hex,
     watchtowerAddress: normalizeEvmAddress(wtRaw, "WATCHTOWER_ADDRESS"),
+    watchtowerKemKeyFile: env("WATCHTOWER_KEM_KEY_FILE")?.trim()
+      ? resolve(cwd, env("WATCHTOWER_KEM_KEY_FILE")!.trim())
+      : undefined,
     pqMode,
     port: Number(env("PORT") ?? "8787"),
     corsOrigin: env("CORS_ORIGIN")?.trim() || "http://localhost:3000",
     apiToken,
     batchIntervalMs: Number(env("BATCH_INTERVAL_MS") ?? "15000"),
     batchMaxLeaves: batchMax,
-    maxPayloadBytes: Number(env("MAX_PAYLOAD_BYTES") ?? "24000"),
+    maxPayloadBytes: Number(env("MAX_PAYLOAD_BYTES") ?? "96000"),
     demoMode: env("DEMO_MODE") === "1",
+    autoBond: env("AUTO_BOND") === "1",
     receiptsDir: resolve(cwd, env("RECEIPTS_DIR") ?? "../receipts"),
     dataDir: resolve(cwd, env("DATA_DIR") ?? "./data"),
     logFormat: env("LOG_FORMAT") === "json" ? "json" : "pretty",
@@ -139,5 +147,6 @@ export function formatConfigSummary(cfg: OperatorConfig): Array<[string, string]
     ["watchtower", cfg.watchtowerAddress],
     ["batchMax", `${cfg.batchMaxLeaves} leaves / ${cfg.batchIntervalMs}ms`],
     ["demoMode", cfg.demoMode ? "enabled" : "disabled"],
+    ["autoBond", cfg.autoBond ? "on" : "off"],
   ];
 }

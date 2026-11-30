@@ -13,7 +13,9 @@ export function TopBar({
   walletConnected,
   walletAddress,
   onConnect,
+  reconnecting = false,
 }: {
+  reconnecting?: boolean;
   chainId: number;
   mode: "mock" | "live";
   walletConnected: boolean;
@@ -37,6 +39,13 @@ export function TopBar({
             <StatusDot tone="mint" />
             <span>Diana · {chainId}</span>
           </StatusPill>
+
+          {reconnecting && (
+            <StatusPill>
+              <StatusDot tone="muted" />
+              <span>Reconnecting…</span>
+            </StatusPill>
+          )}
 
           <StatusPill className="topbar-mode">
             <span>{mode === "mock" ? "Mock mode" : "Live mode"}</span>

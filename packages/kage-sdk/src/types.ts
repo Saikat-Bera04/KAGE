@@ -132,9 +132,14 @@ export interface ChallengeArgs {
   leafIndex: number;
   leaf: SignedLeaf;
   proof: Hex[];
+  /** Agent key for `leaf`; resolved from the mandate's registration when omitted. */
+  agentKey?: PqPublicKey;
   secondLeafIndex?: number;
   secondLeaf?: SignedLeaf;
   secondProof?: Hex[];
+  /** Batch holding `secondLeaf` (defaults to `batchNo`, i.e. the same batch). */
+  secondBatchNo?: bigint;
+  secondAgentKey?: PqPublicKey;
 }
 
 export interface SealedEnvelope {

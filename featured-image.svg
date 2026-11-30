@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#000"/>
+  <g transform="translate(120 135) scale(18)">
+  
+    <circle cx="10" cy="10" r="9.2" stroke="#fff" stroke-width="1.1" stroke-opacity=".45"/>
+    <circle cx="10" cy="10" r="7" fill="#fff"/>
+    <circle cx="12.6" cy="8.2" r="6.2" fill="#000"/>
+    <circle cx="17.4" cy="3.4" r="1.15" fill="#9B8CFF"/>
+  </g>
+  <text x="580" y="330" fill="#fff" font-family="Inter" font-size="132" font-weight="545" letter-spacing="-5">Kage</text>
+  <text x="580" y="392" fill="#fff" fill-opacity=".5" font-family="Inter" font-size="34" font-weight="450">AI proposes. The rollup enforces.</text>
+  <text x="600" y="592" fill="#fff" fill-opacity=".4" font-family="Inter" font-size="17" text-anchor="middle" letter-spacing="1">Post-quantum · QoreChain Diana · Build Before Q-Day</text>
+</svg>

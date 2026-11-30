@@ -36,6 +36,7 @@ export class OperatorChain {
       chainId: config.chainId,
       settlementAddress: config.settlementAddress,
       account,
+      deployBlock: config.deployBlock,
     });
   }
 
@@ -116,6 +117,8 @@ export class OperatorChain {
         if (ev.batchNo > store.state.head.batchNo) {
           store.state.head = { batchNo: ev.batchNo, headerHash: ev.headerHash };
         }
+        // Batch numbers are reused after a rejection resets the head.
+        archiveReplacedBatch(store, key, ev.headerHash);
         if (!store.state.batches[key]) {
           const onChain = await this.client.getBatch(ev.batchNo);
           let leaves = [] as Awaited<
@@ -172,15 +175,12 @@ export class OperatorChain {
             }
           }
         }
-      } else if (
-        ev.eventName === "BatchRejected" ||
-        ev.eventName === "BatchChallenged"
-      ) {
+      } else if (ev.eventName === "BatchRejected") {
         this.handleRejection(
           store,
           ev.batchNo,
           `V${ev.violationCode}` as `V${1 | 2 | 3 | 4 | 5 | 6}`,
-          ev.leafIndex,
+          ev.leafHash,
           log,
           isCatchup,
         );
@@ -215,14 +215,18 @@ export class OperatorChain {
     store: OperatorStore,
     batchNo: bigint,
     violationCode: `V${1 | 2 | 3 | 4 | 5 | 6}`,
-    leafIndex: number,
+    leafHash: Hex,
     log: Logger,
     isCatchup: boolean,
   ): void {
     store.state.stopped = true;
     const rejectedKey = batchNo.toString(10);
     const rejectedBatch = store.state.batches[rejectedKey];
-    const offendingHash = rejectedBatch?.leaves[leafIndex]?.hash;
+    const leafIndex =
+      rejectedBatch?.leaves.findIndex(
+        (l) => l.hash.toLowerCase() === leafHash.toLowerCase(),
+      ) ?? -1;
+    const offendingHash = leafIndex >= 0 ? leafHash : undefined;
 
     if (rejectedBatch) {
       rejectedBatch.status = "rejected";
@@ -266,4 +270,21 @@ export class OperatorChain {
       );
     }
   }
+}
+
+/**
+ * KageSettlement resets its head after a rejection, so a batch number can be used
+ * again. Keep the old (rejected) record under a suffixed key as evidence and free
+ * the plain key for the new batch.
+ */
+export function archiveReplacedBatch(
+  store: OperatorStore,
+  key: string,
+  newHeaderHash: Hex,
+): void {
+  const existing = store.state.batches[key];
+  if (!existing) return;
+  if (existing.headerHash.toLowerCase() === newHeaderHash.toLowerCase()) return;
+  store.state.batches[`${key}~${existing.headerHash.slice(2, 10)}`] = existing;
+  delete store.state.batches[key];
 }

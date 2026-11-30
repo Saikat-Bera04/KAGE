@@ -13,3 +13,4 @@ export * from "./chain.js";
 export * from "./receipt.js";
 export * from "./doctor.js";
 export { KageSettlementAbi } from "./abi/KageSettlement.js";
+export { MockUsdcAbi } from "./abi/MockUSDC.js";

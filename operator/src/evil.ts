@@ -2,8 +2,11 @@ import {
   checkV5,
   decodeSignedLeaf,
   type Hex,
+  type KeyBundle,
   type SignedLeaf,
 } from "@kage/sdk";
+import { ensureOperatorBond } from "./bond.js";
+import type { OperatorChain } from "./chain.js";
 import type { OperatorConfig } from "./config.js";
 import type { Logger } from "./log.js";
 import type { OperatorStore } from "./store.js";
@@ -19,7 +22,34 @@ export async function handleDemoRoute(
   store: OperatorStore,
   config: OperatorConfig,
   log: Logger,
+  ctx: { chain?: OperatorChain; keys?: KeyBundle } = {},
 ): Promise<DemoResponse> {
+  if (path === "/v1/demo/rebond") {
+    // After a slash: take the operator slot again and resume from the last
+    // finalized state. Held / rejected leaves are dropped; the agent re-signs.
+    if (!ctx.chain || !ctx.keys) {
+      return {
+        status: 500,
+        body: { error: { code: "NOT_READY", message: "Chain client unavailable" } },
+      };
+    }
+    const bonded = await ensureOperatorBond(ctx.chain, ctx.keys, log);
+    const head = await ctx.chain.client.getHead();
+    store.state.head = head;
+    store.state.tips = { ...store.state.confirmedTips };
+    store.state.queue = [];
+    store.state.held = [];
+    store.state.rejectedAtIntake = [];
+    store.state.evilNextBatch = null;
+    store.state.stopped = false;
+    await store.save();
+    log.info(`Operator resumed at head #${head.batchNo} (bond tx sent: ${bonded})`);
+    return {
+      status: 200,
+      body: { ok: true, bonded, head: { batchNo: head.batchNo.toString(10), headerHash: head.headerHash } },
+    };
+  }
+
   if (path === "/v1/demo/include-unchecked") {
     store.state.evilNextBatch = "include-unchecked";
     store.state.stopped = false;

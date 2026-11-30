@@ -1,12 +1,15 @@
+import { readFileSync } from "node:fs";
 import pc from "picocolors";
 import {
   runDoctorChecks,
+  fromHexBytes,
   SDK_VERSION,
   setPqMode,
   type KemPublicKey,
 } from "@kage/sdk";
 import { loadKeyFile } from "@kage/sdk/node";
 import { cutBatchCandidate, shouldCutBatch } from "./batcher.js";
+import { ensureOperatorBond } from "./bond.js";
 import { OperatorChain } from "./chain.js";
 import {
   formatConfigSummary,
@@ -79,13 +82,17 @@ export async function startOperator(opts: {
   await store.load();
   await chain.rebuildFromChain(store, keys, config.deployBlock, log);
 
+  if (config.autoBond) {
+    await ensureOperatorBond(chain, keys, log);
+  }
+
   const resolveKem =
     opts.resolveKem ??
     createDefaultKemResolver(
       config,
       keys,
       chain.operatorAddress,
-      opts.extraKemKeys,
+      withWatchtowerKemFile(config, opts.extraKemKeys),
     );
 
   const submitter = new Submitter();
@@ -96,7 +103,9 @@ export async function startOperator(opts: {
     if (
       !shouldCutBatch(
         store.state.queue.length,
-        lastCutAt,
+        // Wait the interval from the first queued leaf (not just the last cut), so
+        // leaves posted back to back by one task land in the same batch.
+        Math.max(lastCutAt, store.state.queue[0]?.queuedAt ?? 0),
         Date.now(),
         config,
       )
@@ -141,7 +150,7 @@ export async function startOperator(opts: {
     }
   }
 
-  const server = createOperatorServer({ config, store, chain, log });
+  const server = createOperatorServer({ config, store, chain, log, keys });
   await new Promise<void>((resolveStart) => {
     server.listen(config.port, "0.0.0.0", () => resolveStart());
   });
@@ -189,7 +198,7 @@ const isMain =
   import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"));
 
 if (isMain) {
-  startOperator()
+  startOperator({ skipDoctor: process.env.SKIP_DOCTOR === "1" })
     .then((op) => {
       const shutdown = () => {
         op.stop().finally(() => process.exit(0));
@@ -203,4 +212,24 @@ if (isMain) {
       );
       process.exit(1);
     });
+}
+
+/** Adds the watchtower's ML-KEM public key from WATCHTOWER_KEM_KEY_FILE, if configured. */
+function withWatchtowerKemFile(
+  config: OperatorConfig,
+  extra: Map<string, KemPublicKey> = new Map(),
+): Map<string, KemPublicKey> {
+  if (!config.watchtowerKemKeyFile) return extra;
+  const raw = JSON.parse(readFileSync(config.watchtowerKemKeyFile, "utf8")) as {
+    kem?: { publicKey?: string };
+  };
+  if (!raw.kem?.publicKey) {
+    throw new Error(`${config.watchtowerKemKeyFile} has no kem.publicKey`);
+  }
+  const out = new Map(extra);
+  out.set(config.watchtowerAddress.toLowerCase(), {
+    alg: "ML-KEM-1024",
+    bytes: fromHexBytes(raw.kem.publicKey as `0x${string}`),
+  });
+  return out;
 }

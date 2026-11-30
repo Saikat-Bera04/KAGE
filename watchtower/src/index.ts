@@ -122,7 +122,15 @@ export async function startWatchtower(opts: {
         isCatchup: false,
       });
       if (config.finalize) {
-        await runFinalizerPass({ client, store, log });
+        // The contract compares against block.timestamp, so use chain time, not the local clock.
+        let nowSeconds: bigint | undefined;
+        try {
+          const block = await client.publicClient.getBlock({ blockTag: "latest" });
+          nowSeconds = block.timestamp;
+        } catch {
+          nowSeconds = undefined;
+        }
+        await runFinalizerPass({ client, store, log, nowSeconds });
       }
     } finally {
       busy = false;
@@ -170,7 +178,7 @@ const isMain =
   import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"));
 
 if (isMain) {
-  startWatchtower()
+  startWatchtower({ skipDoctor: process.env.SKIP_DOCTOR === "1" })
     .then((wt) => {
       const shutdown = () => {
         wt.stop().finally(() => process.exit(0));
