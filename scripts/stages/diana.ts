@@ -151,10 +151,22 @@ export const stage9: Stage = {
         return;
       }
 
-      // 9.2 one real ML-DSA-87 signature through the precompile
+      // 9.2 one real ML-DSA-87 signature through the precompile. A Foundry fork cannot
+      // do this (QoreChain's precompiles are native to the node; on a fork 0x…0a01 is an
+      // empty account), so these are real eth_calls on Diana.
       const gen = await ctx.exec("pq fixture", process.execPath, [P.tsx, resolve(ROOT, "scripts/gen-pq-fixture.ts")], { cwd: ROOT, env: { PQ_MODE: "real" } });
-      const fork = await ctx.exec("forge fork", "forge", ["test", "--fork-url", rpc, "--match-contract", "QoreVerifierFork", "-vv"], { cwd: P.contracts, timeoutMs: 240_000 });
-      ctx.check("9.2 real ML-DSA-87 signature from the SDK verified by QorePqVerifier via the Diana precompile (and a tampered one rejected)", gen.code === 0 && fork.code === 0 && /\[PASS\] test_realMlDsa87SignatureVerifies/.test(fork.output) && !/\[SKIP\]/.test(fork.output), tail(fork.output, 15));
+      await ctx.test("9.2 real ML-DSA-87 signature from the SDK: accepted by the pqcVerify precompile and by the deployed QorePqVerifier; a tampered one rejected", async () => {
+        if (gen.code !== 0) throw new Error(tail(gen.output, 5));
+        const fx = readJson<{ publicKey: Hex; digest: Hex; signature: Hex }>(resolve(P.contracts, "test/fixtures/pq-real.json"));
+        const bad = (fx.signature.slice(0, 202) + (fx.signature[202] === "0" ? "1" : "0") + fx.signature.slice(203)) as Hex;
+        const PRE = "0x0000000000000000000000000000000000000a01";
+        const pre = async (sig: Hex) => (await ctx.exec("cast", "cast", ["call", PRE, "pqcVerify(bytes,bytes,bytes)(bool)", fx.publicKey, sig, fx.digest, "--rpc-url", rpc], { quiet: true })).stdout.trim();
+        const verifier = (dep as unknown as { verifier: Address }).verifier;
+        const via = async (sig: Hex) => (await ctx.exec("cast", "cast", ["call", verifier, "verify(bytes,bytes32,bytes)(bool)", fx.publicKey, fx.digest, sig, "--rpc-url", rpc], { quiet: true })).stdout.trim();
+        const r = { pre: await pre(fx.signature), preBad: await pre(bad), via: await via(fx.signature), viaBad: await via(bad) };
+        if (r.pre !== "true" || r.via !== "true" || r.preBad !== "false" || r.viaBad !== "false") throw new Error(JSON.stringify(r));
+        return `precompile ${PRE}: true / tampered false · QorePqVerifier ${verifier}: true / tampered false`;
+      });
 
       // 9.3 services with PQ_MODE=real
       const svcEnv = { ...env, PQ_MODE: "real", DEMO_MODE: "1", KAGE_RPC_URL: rpc, KAGE_SETTLEMENT_ADDRESS: settlement };

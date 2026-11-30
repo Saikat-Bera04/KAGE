@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {Script} from "forge-std/Script.sol";
+import {Script, console2} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {QorePqVerifier} from "../src/verifiers/QorePqVerifier.sol";
 import {MockUSDC} from "../src/token/MockUSDC.sol";
 import {KageSettlement} from "../src/KageSettlement.sol";
@@ -25,6 +26,15 @@ contract Deploy is Script {
         );
 
         vm.stopBroadcast();
+
+        console2.log("QorePqVerifier", address(verifier));
+        console2.log("MockUSDC      ", address(usdc));
+        console2.log("KageSettlement", address(settlement));
+        // A dry run (no --broadcast) simulates these addresses; only a broadcast records them.
+        if (!vm.isContext(VmSafe.ForgeContext.ScriptBroadcast) && !vm.isContext(VmSafe.ForgeContext.ScriptResume)) {
+            console2.log("dry run: deployments/diana.json not written");
+            return;
+        }
 
         string memory obj = "deploy";
         vm.serializeUint(obj, "chainId", block.chainid);

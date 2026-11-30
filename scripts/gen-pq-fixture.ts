@@ -1,7 +1,8 @@
 /**
  * Writes contracts/test/fixtures/pq-real.json: one real ML-DSA-87 signature from @kage/sdk
- * (PQ_MODE=real) over a leaf digest bound to the Diana deployment, for the
- * QoreVerifierFork test. Contains a public key, a digest and a signature only.
+ * (PQ_MODE=real) over a leaf digest bound to the Diana deployment, for stage 9.2 of
+ * `npm run test:all` (real eth_calls to the pqcVerify precompile and QorePqVerifier).
+ * Contains a public key, a digest and a signature only.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

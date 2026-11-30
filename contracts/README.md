@@ -24,11 +24,18 @@ forge test --gas-report
 forge coverage
 ```
 
-Fork test against QoreChain Diana:
+Real ML-DSA-87 check against QoreChain Diana. A Foundry fork can't do this: the
+`pqcVerify` precompile (`0x…0a01`) is native to the QoreChain node, so on a fork it is an
+empty account. Call the real node instead:
 
 ```bash
-DIANA_RPC=https://evm-testnet.qore.host forge test --fork-url $DIANA_RPC --match-contract QoreVerifierFork
+npx tsx scripts/gen-pq-fixture.ts          # one real SDK signature → test/fixtures/pq-real.json
+F=contracts/test/fixtures/pq-real.json
+cast call 0x0000000000000000000000000000000000000a01 "pqcVerify(bytes,bytes,bytes)(bool)" \
+  $(jq -r .publicKey $F) $(jq -r .signature $F) $(jq -r .digest $F) --rpc-url https://evm-testnet.qore.host   # true
 ```
+
+`npm run test:all -- --diana` (stage 9.2) runs this, plus the same check through the deployed `QorePqVerifier`.
 
 ## Deploying to Diana
 

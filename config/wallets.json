@@ -1,0 +1,8 @@
+{
+  "network": "diana",
+  "qorex": {
+    "main":          { "label": "Account 1",          "address": "qor1adxaf8yxfr5f0mzu28teppgsx73sdjc9n7kzss", "type": "native" },
+    "funder":        { "label": "Ethereum account",   "address": "qor1wqsakw9am9qxk53462j37t39ej02mrcf3p6zs3", "type": "evm-coin60" },
+    "dashboardUser": { "label": "Ethereum account 2", "address": "qor1wqsakw9am9qxk53462j37t39ej02mrcf3p6zs3","type": "evm-coin60" }
+  }
+}
