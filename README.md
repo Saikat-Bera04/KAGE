@@ -58,7 +58,7 @@ Contract addresses and every transaction of both demo runs are in [DEPLOYMENTS.m
 
 ## Adversarial tests
 
-Run with `npm run demo:attacks` (contract-level attacks are `eth_call`s, so a revert costs nothing) and the Foundry suite (`forge test`, 18 tests).
+Full results, with every stage, measurement and transaction: **[test-report.md](test-report.md)** (from `npm run test:all`). Run the attacks alone with `npm run demo:attacks` (contract-level attacks are `eth_call`s, so a revert costs nothing) and the Foundry suite with `forge test`.
 
 | Attack | Result |
 |---|---|
@@ -72,6 +72,8 @@ Run with `npm run demo:attacks` (contract-level attacks are `eth_call`s, so a re
 | Withdrawal from a rejected batch | ✓ reverted: `NotPending` |
 | Challenge after the window | ✓ reverted: `NotPending` (final batch) / `WindowClosed` |
 | Replay of an already-paid leaf via the operator | Watchtower flags V5; exact replays are not provable on chain, and `paidLeaf` blocks a second payout ([LIMITS](LIMITS.md)) |
+| Fork: a second, different leaf for an already-used `seq` | Watchtower proves V5 → `BatchRejected`, `OperatorSlashed` |
+| Payment over the per-payment cap (260 > 250) via a compromised operator | Watchtower proves V3 → `BatchRejected`, `OperatorSlashed` |
 | V1–V6 each, including forks and cross-batch chains | Foundry `Violations.t.sol`, `Fuzz.t.sol` |
 
 Results above are from the local stack (Anvil running the compiled contracts). The Diana run log replaces this note once recorded.
@@ -112,7 +114,16 @@ npm run demo:attack                                     # ends with the batch re
 
 **Local mode.** `npm run dev:all -- --network local` starts Anvil with chain id 9800, deploys the compiled contracts with `MockPqVerifier` and a 30 s challenge window, writes `contracts/deployments/local.json`, creates `.keys/local/*`, and runs every service with `PQ_MODE=mock`. The live dashboard is on `localhost:3000`. Then run `npm run demo:honest -- --network local`, `demo:attack -- --network local` and `demo:attacks -- --network local`. No keys, funds or network needed.
 
-`npm test` runs Foundry, all TypeScript packages (the operator and watchtower e2e tests use Anvil and the real contracts) and pytest. `npm run check` runs the submission checklist.
+### Testing
+
+| Command | What it runs | Time |
+|---|---|---|
+| `npm run test:unit` | Spec parity (SDK = contract = CLI on `spec/vectors`), contracts (tests, coverage, sizes, gas), SDK + CLI, services and agent | ~3 min |
+| `npm run test:all` | Stages 0–8: environment, the above, a local end-to-end stack (`stack:up`), frontend (Playwright + axe), resilience, privacy and security | ~15–40 min |
+| `npm run test:all -- --diana --yes` | Adds stage 9 on Diana with real ML-DSA-87 signatures (spends test funds) | ~30 min |
+| `npm run stack:up` / `stack:down` | The local stack on its own (Anvil 9800, 30 s window, all three services) | |
+
+Each run stops at the first failing gate and writes [test-report.md](test-report.md) and `test-report.json`; logs, screenshots and run logs go to `test-artefacts/`. Flags: `--from <n>`, `--only <n,m>`, `--keep-stack`, `--ci`. `npm run check` runs the submission checklist.
 
 ## Limits and credits
 

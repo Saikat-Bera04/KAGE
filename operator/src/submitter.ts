@@ -106,16 +106,24 @@ export class Submitter {
             // fallback to 600s
           }
 
-          store.state.head = {
-            batchNo: candidate.batchNo,
-            headerHash: signedBatch.headerHash,
-          };
-          archiveReplacedBatch(
-            store,
-            candidate.batchNo.toString(10),
-            signedBatch.headerHash,
-          );
-          store.state.batches[candidate.batchNo.toString(10)] = {
+          // The event poller may have seen this batch (and even its rejection: a
+          // watchtower can challenge in the next block) while we waited for the
+          // receipt. Keep what it recorded instead of resetting it to pending.
+          const key = candidate.batchNo.toString(10);
+          const seen = store.state.batches[key];
+          const sameBatch =
+            seen && seen.headerHash.toLowerCase() === signedBatch.headerHash.toLowerCase()
+              ? seen
+              : undefined;
+          if (sameBatch?.status !== "rejected") {
+            store.state.head = {
+              batchNo: candidate.batchNo,
+              headerHash: signedBatch.headerHash,
+            };
+          }
+          archiveReplacedBatch(store, key, signedBatch.headerHash);
+          store.state.batches[key] = {
+            ...sameBatch,
             batchNo: candidate.batchNo,
             header: candidate.header,
             headerHash: signedBatch.headerHash,
@@ -123,11 +131,11 @@ export class Submitter {
             leaves: candidate.leaves,
             agentKeys: candidate.agentKeys,
             ciphertextHash: candidate.header.ciphertextHash,
-            status: "pending",
+            status: sameBatch?.status ?? "pending",
             windowEndsAt,
             submitTxHash: receipt.transactionHash,
-            withdrawalTxs: [],
-            receiptWritten: false,
+            withdrawalTxs: sameBatch?.withdrawalTxs ?? [],
+            receiptWritten: sameBatch?.receiptWritten ?? false,
           };
           await store.save();
 

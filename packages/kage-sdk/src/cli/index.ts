@@ -26,7 +26,7 @@ JSON commands (one JSON object on stdin, one on stdout; errors as {"error":{...}
   kage task open --keys <file>      { envelope }  -> { taskRef, text }
   kage task seal --to <address>     { text }      -> { envelope, taskRef }
                  [--to-keys <file>]               (KEM key from a key file instead of the registry)
-  kage leaf sign --keys <file>      { mandateId, recipient, amount, taskRef, next } -> { leaf, agentKey }
+  kage leaf sign --keys <file>      { mandateId, recipient, amount, taskRef, next } -> { leaf, agentKey, structHash, digest }
 
 Flags:
   --json                            Machine-readable JSON output

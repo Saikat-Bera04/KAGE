@@ -13,10 +13,13 @@ import {
   createKageClient,
   decodeBatchPayload,
   encodeBatchAad,
+  encodeSignedLeafJson,
   generateKeys,
   KageTxError,
+  nextLeaf,
   openEnvelope,
   signBatch,
+  signLeaf,
   signMandate,
   ZERO_BYTES32,
   type Hex,
@@ -25,7 +28,7 @@ import {
   type SignedLeaf,
 } from "@kage/sdk";
 import { loadKeyFile } from "@kage/sdk/node";
-import { makeCtx, units } from "./lib/common.js";
+import { makeCtx, registerDemoMandate, units } from "./lib/common.js";
 import { loadEnv, parseFlags } from "./lib/env.js";
 import { DemoFailure, narrate, waitFor } from "./lib/narrate.js";
 import { RunLog } from "./lib/runlog.js";
@@ -154,11 +157,13 @@ async function main(): Promise<void> {
     narrate.step("Withdrawals and challenges (using batches from the demo runs)");
     const events = await ctx.user.scanEvents({ fromBlock: env.deployBlock });
     const paid = events.filter((e) => e.eventName === "Withdrawn").pop();
+    let paidLeaf: SignedLeaf | undefined;
     if (paid && paid.eventName === "Withdrawn") {
       const ct = await ctx.user.getBatchCiphertext(paid.batchNo);
       const leaves = ct ? await batchLeaves(ctx.user, opKeys.kem.secretKey, paid.batchNo, ct) : [];
       const idx = leaves.findIndex((l) => l.hash.toLowerCase() === paid.leafHash.toLowerCase());
       if (idx >= 0) {
+        paidLeaf = leaves[idx]!;
         const tree = buildTree(leaves.map((l) => l.hash));
         await expectRevert(outcomes, "Double withdrawal of a paid leaf", ["AlreadyPaid"], () =>
           ctx.user.withdraw(paid.batchNo, idx, leaves[idx]!, tree.proof(idx)),
@@ -215,6 +220,89 @@ async function main(): Promise<void> {
       const msg = err instanceof Error ? err.message : String(err);
       outcomes.push({ attack: "Replay of an already-paid leaf", expected: "watchtower V5", result: msg, ok: false });
       narrate.breach(`Replay: ${msg}`);
+    }
+
+    // A fork is the provable form of V5 (spec/violations.md): two different leaves with the
+    // same mandateId and seq. An exact replay (above) has the same hash, so the spec has no
+    // on-chain proof for it; this one does. It needs the agent's key, i.e. a fooled or
+    // compromised agent signing a second leaf for a seq it already used, and a compromised
+    // operator batching it.
+    narrate.step("Fork: a second, different leaf for an already-used seq (/v1/demo/replay with a leaf)");
+    if (!paidLeaf) {
+      narrate.warn("No paid leaf yet: run npm run demo:honest first to probe the fork");
+    } else {
+      try {
+        const op = await ctx.user.getOperatorInfo();
+        if (op.bond < op.minBond) await ctx.operator.demo("rebond");
+        const agentKeys = await loadKeyFile(env.agentKeysFile);
+        const forkLeaf = await signLeaf(
+          {
+            mandateId: paidLeaf.mandateId,
+            seq: paidLeaf.seq,
+            recipient: paidLeaf.recipient,
+            amount: 1n,
+            spentAfter: paidLeaf.spentAfter - paidLeaf.amount + 1n,
+            prevLeafHash: paidLeaf.prevLeafHash,
+            taskRef: keccak256(toHex(`kage-fork-${Date.now()}`)),
+          },
+          agentKeys.dsa.secretKey,
+          domain,
+        );
+        const seen = new Set((await ctx.watchtower.alerts(200)).alerts.map((a) => a.id));
+        await ctx.operator.demo("replay", {
+          leaf: encodeSignedLeafJson(forkLeaf),
+          agentKey: toHex(agentKeys.dsa.publicKey.bytes),
+        });
+        const alert = await waitFor<WatchtowerAlert>("Watchtower proves the fork", async () => {
+          const fresh = (await ctx.watchtower.alerts(50)).alerts.filter((a) => !seen.has(a.id));
+          return fresh.find((a) => a.violation === "V5" && (a.kind === "breach-proven" || a.kind === "breach-unprovable"));
+        }, { timeoutMs: 180_000, intervalMs: 2000 });
+        const ok = alert.kind === "breach-proven";
+        const result = ok ? `V5 (fork) proven on chain, batch rejected, operator slashed (${alert.txHash})` : `V5 detected but not proven: ${alert.text}`;
+        outcomes.push({ attack: "Fork: second leaf with the same seq", expected: "V5 proven", result, ok });
+        if (ok) {
+          narrate.ok(`Fork: ${result}`);
+          log.tx("Fork challenge (V5) proven", alert.txHash);
+        } else narrate.breach(`Fork: ${result}`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        outcomes.push({ attack: "Fork: second leaf with the same seq", expected: "V5 proven", result: msg, ok: false });
+        narrate.breach(`Fork: ${msg}`);
+      }
+    }
+
+    // V3 through a compromised operator: a fresh mandate (250 per payment, 500 total) and
+    // one signed 260 payment, so the only rule it breaks is the per-payment cap.
+    narrate.step("Payment over the per-payment cap through a compromised operator");
+    try {
+      const op = await ctx.user.getOperatorInfo();
+      if (op.bond < op.minBond) await ctx.operator.demo("rebond");
+      const agentKeys = await loadKeyFile(env.agentKeysFile);
+      const bal = await ctx.user.tokenBalance(env.asset, ctx.userAddress);
+      if (bal < units(500)) await (await ctx.user.mintMockToken(env.asset, ctx.userAddress, units(1000))).wait();
+      const capMandate = await registerDemoMandate(ctx, toHex(agentKeys.dsa.publicKey.bytes), log);
+      const capLeaf = await signLeaf(
+        nextLeaf(null, capMandate, { recipient: env.supplierA, amount: units(260), taskRef: keccak256(toHex(`kage-cap-${Date.now()}`)) }),
+        agentKeys.dsa.secretKey,
+        domain,
+      );
+      const seen = new Set((await ctx.watchtower.alerts(200)).alerts.map((a) => a.id));
+      await ctx.operator.demo("replay", { leaf: encodeSignedLeafJson(capLeaf), agentKey: toHex(agentKeys.dsa.publicKey.bytes) });
+      const alert = await waitFor<WatchtowerAlert>("Watchtower proves the cap breach", async () => {
+        const fresh = (await ctx.watchtower.alerts(50)).alerts.filter((a) => !seen.has(a.id));
+        return fresh.find((a) => a.kind === "breach-proven" || a.kind === "breach-unprovable");
+      }, { timeoutMs: 180_000, intervalMs: 2000 });
+      const ok = alert.kind === "breach-proven" && alert.violation === "V3";
+      const result = ok ? `V3 proven on chain, batch rejected, operator slashed (${alert.txHash})` : `${alert.kind} ${alert.violation}: ${alert.text}`;
+      outcomes.push({ attack: "Payment over the per-payment cap (260 > 250)", expected: "V3 proven", result, ok });
+      if (ok) {
+        narrate.ok(`Cap: ${result}`);
+        log.tx("Cap challenge (V3) proven", alert.txHash);
+      } else narrate.breach(`Cap: ${result}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      outcomes.push({ attack: "Payment over the per-payment cap (260 > 250)", expected: "V3 proven", result: msg, ok: false });
+      narrate.breach(`Cap: ${msg}`);
     }
 
     log.fact("outcomes", outcomes);

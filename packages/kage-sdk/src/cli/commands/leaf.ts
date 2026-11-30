@@ -1,8 +1,8 @@
 import { getAddress, isAddress, isHex } from "viem";
 import { ZERO_BYTES32 } from "../../constants.js";
-import { encodeSignedLeafJson, toHexBytes, type SigningDomain } from "../../encoding.js";
+import { encodeSignedLeafJson, signingDigest, toHexBytes, type SigningDomain } from "../../encoding.js";
 import { KageValidationError } from "../../errors.js";
-import { nextLeaf, signLeaf } from "../../leaf.js";
+import { hashLeaf, nextLeaf, signLeaf } from "../../leaf.js";
 import { loadKeyFile } from "../../node.js";
 import type { Address, Hex, KeyBundle, SignedLeaf, SignedLeafJSON } from "../../types.js";
 import type { CliConfig } from "../env.js";
@@ -11,6 +11,10 @@ import { requireObject, requireString, runJsonCommand } from "../json-io.js";
 export interface LeafSignOutput {
   leaf: SignedLeafJSON;
   agentKey: Hex;
+  /** EIP-712-style struct hash of the unsigned leaf (spec/action-leaf.md). */
+  structHash: Hex;
+  /** digest(chainId, settlement, structHash): what the agent signed. */
+  digest: Hex;
 }
 
 function hex32(obj: Record<string, unknown>, field: string): Hex {
@@ -39,7 +43,7 @@ function uint(obj: Record<string, unknown>, field: string): bigint {
  * stdin:  { mandateId, recipient, amount, taskRef, next: { seq, prevLeafHash, spentAfter } }
  *         amount and spentAfter are decimal strings in token base units; next.spentAfter
  *         is the running total *before* this leaf (as GET /v1/mandates/:id/next returns it).
- * stdout: { leaf: SignedLeafJSON, agentKey }
+ * stdout: { leaf: SignedLeafJSON, agentKey, structHash, digest }
  */
 export async function leafSign(
   input: unknown,
@@ -81,7 +85,13 @@ export async function leafSign(
     taskRef,
   });
   const signed = await signLeaf(leaf, keys.dsa.secretKey, domain);
-  return { leaf: encodeSignedLeafJson(signed), agentKey: toHexBytes(keys.dsa.publicKey.bytes) };
+  const structHash = hashLeaf(leaf);
+  return {
+    leaf: encodeSignedLeafJson(signed),
+    agentKey: toHexBytes(keys.dsa.publicKey.bytes),
+    structHash,
+    digest: signingDigest(structHash, domain),
+  };
 }
 
 export function cliSigningDomain(config: CliConfig): SigningDomain {

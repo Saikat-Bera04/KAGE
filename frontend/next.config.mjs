@@ -2,6 +2,8 @@
 const REST = process.env.KAGE_REST_URL || "https://api-testnet.qore.host";
 
 const nextConfig = {
+  // The test runner builds mock and live side by side (NEXT_PUBLIC_* are baked in at build time).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // @kage/sdk is a workspace package shipped as ESM.
   transpilePackages: ["@kage/sdk"],
   async rewrites() {

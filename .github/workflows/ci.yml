@@ -4,27 +4,17 @@ on:
   push:
   pull_request:
 
-# No secrets are needed and nothing here touches Diana.
+# No secrets are needed and nothing here touches Diana (stage 9 never runs in CI).
 permissions:
   contents: read
 
 jobs:
-  foundry:
-    name: Foundry
+  test-all:
+    name: npm run test:all -- --ci
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: foundry-rs/foundry-toolchain@v1
-      - run: forge build
-        working-directory: contracts
-      - run: forge test -vv
-        working-directory: contracts
-
-  node:
-    name: Node 20
-    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      AGENT_PYTHON: python
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,33 +23,33 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      # The operator / watchtower e2e tests run the compiled contracts on Anvil.
-      - uses: foundry-rs/foundry-toolchain@v1
-      - run: forge build
-        working-directory: contracts
-      - run: npm ci
-      - name: ABI is in sync with the contracts
-        run: node scripts/sync-abi.mjs && git diff --exit-code packages/kage-sdk/src/abi
-      - name: Build (SDK, typecheck services + cli, frontend in mock mode)
-        run: npm run build
-        env:
-          NEXT_PUBLIC_KAGE_MODE: mock
-      - run: npm run typecheck -w @kage/sdk -w @kage/operator -w @kage/watchtower -w @kage/cli
-      - run: npx tsc --noEmit -p frontend
-      - run: npm run test:node
-
-  python:
-    name: Python 3.11 agent
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: agent
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: mypy
-      - run: pytest -q
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install
+        run: |
+          npm ci
+          pip install -e "agent[dev]"
+          npx --prefix frontend playwright install --with-deps chromium
+      - name: Build contracts and the SDK
+        run: |
+          (cd contracts && forge build)
+          node scripts/sync-abi.mjs && git diff --exit-code packages/kage-sdk/src/abi
+          npm run build -w @kage/sdk
+
+      - name: npm run test:all -- --ci
+        run: npm run test:all -- --ci
+
+      - name: Upload report and artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kage-test-report
+          path: |
+            test-report.md
+            test-report.json
+            test-artefacts/
+            data/local/logs/
+          if-no-files-found: warn

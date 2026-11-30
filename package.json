@@ -25,7 +25,13 @@
     "demo:attacks": "tsx cli/src/attacks.ts",
     "demo:status": "tsx cli/src/status.ts",
     "featured-image": "tsx scripts/featured-image.ts",
-    "check": "tsx scripts/check-submission.ts"
+    "check": "tsx scripts/check-submission.ts",
+    "test:all": "tsx scripts/test-all.ts",
+    "test:unit": "tsx scripts/test-all.ts --only 1,2,3,4",
+    "test:local": "tsx scripts/test-all.ts --only 5,6,7",
+    "test:diana": "tsx scripts/test-all.ts --only 9 --diana",
+    "stack:up": "tsx scripts/local-stack.ts up",
+    "stack:down": "tsx scripts/local-stack.ts down"
   },
   "devDependencies": {
     "tsx": "^4.19.2",
@@ -34,5 +40,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "overrides": {
+    "playwright-core": "1.49.1"
   }
 }
