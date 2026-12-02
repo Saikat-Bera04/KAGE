@@ -55,7 +55,9 @@ function fill(file: string, values: Record<string, string>): string[] {
 async function main(): Promise<void> {
   for (const f of [".env", "frontend/.env.local"]) if (!ignored(f)) throw new Error(`${f} must be git-ignored before writing`);
   const dep = read<Deployment>("contracts/deployments/diana.json");
-  const pub = createPublicClient({ transport: http(RPC) });
+  // WIRE_RPC_URL: read-only transport override (e.g. a local proxy when DNS is broken);
+  // the public RPC above is still what gets written into the files.
+  const pub = createPublicClient({ transport: http(process.env.WIRE_RPC_URL || RPC) });
 
   // Deploy txs from Foundry's broadcast log (public).
   const deployRun = read<Broadcast>("contracts/broadcast/Deploy.s.sol/9800/run-latest.json");

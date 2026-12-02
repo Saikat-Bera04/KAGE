@@ -7,7 +7,7 @@ import {
   setPqMode,
   type KemPublicKey,
 } from "@kage/sdk";
-import { loadKeyFile } from "@kage/sdk/node";
+import { loadKeyFile, toQorAddress } from "@kage/sdk/node";
 import { cutBatchCandidate, shouldCutBatch } from "./batcher.js";
 import { ensureOperatorBond } from "./bond.js";
 import { OperatorChain } from "./chain.js";
@@ -67,6 +67,8 @@ export async function startOperator(opts: {
       chainId: config.chainId,
       settlementAddress: config.settlementAddress,
       accountAddress: chain.operatorAddress,
+      // The PQC registry and EVM window are keyed by the qor1 address, not the 0x one.
+      cosmosAddress: toQorAddress(chain.operatorAddress),
       pqMode: config.pqMode,
     });
     const failed = checks.filter((c) => !c.ok);

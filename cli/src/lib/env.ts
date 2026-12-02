@@ -88,6 +88,9 @@ export function loadDeployment(network: Network): Deployment {
 export function loadEnv(network: Network): DemoEnv {
   const dot = loadDotEnv(REPO_ROOT);
   const get = (key: string): string | undefined => {
+    // On --network local the Anvil defaults beat .env (which holds the Diana set-up);
+    // an explicit shell variable still overrides both.
+    if (network === "local" && key in LOCAL_DEFAULTS) return process.env[key] || LOCAL_DEFAULTS[key];
     const v = process.env[key] ?? dot[key];
     if (v !== undefined && v !== "") return v;
     return network === "local" ? LOCAL_DEFAULTS[key] : undefined;

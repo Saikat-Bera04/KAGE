@@ -9,7 +9,7 @@ import {
   type Address,
   type KageClient,
 } from "@kage/sdk";
-import { loadKeyFile } from "@kage/sdk/node";
+import { loadKeyFile, toQorAddress } from "@kage/sdk/node";
 import { createAlertsServer } from "./alerts.js";
 import {
   formatConfigSummary,
@@ -69,6 +69,8 @@ export async function startWatchtower(opts: {
       chainId: config.chainId,
       settlementAddress: config.settlementAddress,
       accountAddress: account.address,
+      // The PQC registry and EVM window are keyed by the qor1 address, not the 0x one.
+      cosmosAddress: toQorAddress(account.address),
       pqMode: config.pqMode,
     });
     const failed = checks.filter((c) => !c.ok);

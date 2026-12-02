@@ -103,6 +103,7 @@ npm install
 (cd agent && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]")
 
 # keys (never committed): user, agent, operator, watchtower
+# Testnet keys only. Never reuse these accounts on mainnet.
 for k in user agent operator watchtower; do kage keygen --out .keys/$k.json; done
 cp .env.example .env                                    # fill in keys, addresses, API_TOKEN
 kage doctor

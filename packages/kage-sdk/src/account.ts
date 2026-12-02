@@ -44,8 +44,8 @@ export function nativeNetwork(overrides: { rest?: string; rpc?: string } = {}): 
   const n = getNetwork("testnet");
   return {
     chainId: n.chainId,
-    rest: overrides.rest ?? n.endpoints.rest,
-    rpc: overrides.rpc ?? n.endpoints.rpc,
+    rest: overrides.rest ?? (process.env.KAGE_REST_URL || n.endpoints.rest),
+    rpc: overrides.rpc ?? (process.env.KAGE_TM_RPC_URL || n.endpoints.rpc),
   };
 }
 
