@@ -132,7 +132,12 @@ export async function processIntake(
   ) {
     return reject("V1", "agentKey does not match mandate.agentKeyHash");
   }
-  if (!checkV1(leaf, cached.sdk)) {
+  if (
+    !checkV1(leaf, cached.sdk, {
+      chainId: config.chainId,
+      settlementAddress: config.settlementAddress,
+    })
+  ) {
     return reject("V1", "Invalid agent ML-DSA-87 signature");
   }
 

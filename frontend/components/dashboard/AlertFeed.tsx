@@ -13,16 +13,24 @@ export function BreachBanner({ alerts }: { alerts: Alert[] }) {
   const seenIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    // Reset (or a fresh feed) removed the alert the banner shows: hide it.
+    if (bannerAlert && !alerts.some((a) => a.id === bannerAlert.id)) {
+      setBannerAlert(null);
+      return;
+    }
     const latestBreach = alerts.find((a) => a.kind === "breach-proven");
     if (!latestBreach || seenIds.current.has(latestBreach.id)) return;
     seenIds.current.add(latestBreach.id);
     setBannerAlert(latestBreach);
+  }, [alerts, bannerAlert]);
 
-    const t = setTimeout(() => {
-      setBannerAlert(null);
-    }, 6000);
+  // Hide 6 s after a breach appears. Keyed on the banner alone, so later alerts (the
+  // slash that follows every breach) do not cancel the timer and leave it up forever.
+  useEffect(() => {
+    if (!bannerAlert) return;
+    const t = setTimeout(() => setBannerAlert(null), 6000);
     return () => clearTimeout(t);
-  }, [alerts]);
+  }, [bannerAlert]);
 
   if (!bannerAlert) return null;
 

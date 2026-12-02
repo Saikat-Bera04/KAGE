@@ -75,6 +75,12 @@ describe("receipt 7-check verification", () => {
       expiresAt: 2000n,
       revokedAt: 0n,
       active: true,
+      user: OPERATOR,
+      userKeyHash: ZERO_BYTES32,
+      agentKeyHash: ZERO_BYTES32,
+      deposited: 500n,
+      paid: 0n,
+      reclaimed: false,
     };
 
     const baseBatch: OnChainBatch = {
@@ -89,6 +95,8 @@ describe("receipt 7-check verification", () => {
       challenged: false,
       finalized: true,
       challengeDeadline: 1300n,
+      windowEndsAt: 1300n,
+      status: "final",
     };
 
     const makeClient = (

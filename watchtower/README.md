@@ -20,6 +20,7 @@ Copy `.env.example` to `.env`, configure your RPC, contract address, and keys, a
 | `CORS_ORIGIN` | `http://localhost:3000` | Allowed dashboard origin |
 | `POLL_MS` | `2000` | Event polling interval |
 | `FINALIZE` | `1` | `1` to finalize clean batches, `0` to disable |
+| `SKIP_DOCTOR` | `0` | `1` skips start-up doctor checks (local Anvil) |
 
 ```bash
 npm run dev
@@ -34,7 +35,7 @@ npm run dev:node
 ## HTTP API
 
 - `GET /health` → `{ ok, lastBlock, batchesSeen, member }`
-- `GET /v1/alerts?limit=50` → newest-first alerts (`batch-submitted`, `breach-proven`, `slashed`, `finalized`, `withdrawn`, `invalid-payload`)
+- `GET /v1/alerts?limit=50` → newest-first alerts (`batch-submitted`, `breach-proven`, `breach-unprovable`, `slashed`, `finalized`, `withdrawn`, `invalid-payload`)
 - `GET /v1/events` → Server-Sent Events (`event: alert`) with 15 s heartbeat comments
 
 No leaf amounts, recipients, or task contents are exposed by the alerts API.
@@ -48,4 +49,5 @@ The watchtower trusts **only** the on-chain `KageSettlement` contract state, its
 - Single operator assumption for batch ordering.
 - If the watchtower is not included in a batch's sealing member set, it cannot inspect the payload (`not a member, cannot inspect`) and continues finalizing cleanly.
 - Ciphertext hash mismatches or malformed payloads are reported as `invalid-payload` alerts rather than challenged on chain.
+- An exact replay of a paid leaf has the same hash, so no on-chain V5 proof exists; it is reported as `breach-unprovable` and `paidLeaf` blocks a second payout.
 - Testnet hackathon prototype; not audited for production funds.

@@ -34,19 +34,17 @@ export const MANDATE_TYPEHASH: Hex = keccak256(
   ),
 );
 
-export const REVOCATION_TYPEHASH: Hex = keccak256(
-  toBytes("KageRevocation(bytes32 mandateId,uint64 revokedAt)"),
-);
-
 export const LEAF_TYPEHASH: Hex = keccak256(
   toBytes(
-    "KageActionLeaf(bytes32 mandateId,uint64 seq,address recipient,uint256 amount,uint256 spentAfter,bytes32 prevLeafHash,bytes32 taskRef)",
+    "KageLeaf(bytes32 mandateId,uint64 seq,address recipient,uint256 amount,uint256 spentAfter,bytes32 prevLeafHash,bytes32 taskRef)",
   ),
 );
 
-export const SIGNED_LEAF_TYPEHASH: Hex = keccak256(
-  toBytes("KageSignedLeaf(bytes32 leafHash,bytes32 agentSigHash)"),
+export const REVOKE_TYPEHASH: Hex = keccak256(
+  toBytes("KageRevoke(bytes32 mandateId,uint64 revokedAt)"),
 );
+
+export const REVOCATION_TYPEHASH: Hex = REVOKE_TYPEHASH;
 
 export const BATCH_HEADER_TYPEHASH: Hex = keccak256(
   toBytes(
@@ -55,9 +53,7 @@ export const BATCH_HEADER_TYPEHASH: Hex = keccak256(
 );
 
 export const DOMAIN_TYPEHASH: Hex = keccak256(
-  toBytes(
-    "KageDomain(uint256 chainId,address settlementAddress,bytes32 structHash)",
-  ),
+  toBytes("KageDomain(uint256 chainId,address settlement)"),
 );
 
 export interface SigningDomain {
@@ -152,8 +148,8 @@ export function encodeSignedLeafHash(
   const agentSigHash = hashBytes(agentSig.bytes);
   return keccak256(
     encodeAbiParameters(
-      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
-      [SIGNED_LEAF_TYPEHASH, leafHash, agentSigHash],
+      [{ type: "bytes32" }, { type: "bytes32" }],
+      [leafHash, agentSigHash],
     ),
   );
 }

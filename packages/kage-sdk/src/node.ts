@@ -4,6 +4,9 @@ import { resolve } from "node:path";
 import { fromHexBytes, toHexBytes } from "./encoding.js";
 import { KageValidationError, NotReadyError } from "./errors.js";
 import type { Hex, KeyBundle } from "./types.js";
+import type { RoleAccountInfo } from "./account.js";
+
+export * from "./account.js";
 
 export interface SerializedKeyFile {
   version: 1;
@@ -19,6 +22,11 @@ export interface SerializedKeyFile {
     publicKey: Hex;
     secretKey: Hex;
   };
+  /**
+   * The QoreChain account (secret mnemonic, m/44'/60'/0'/0/0) whose ML-DSA-87 key
+   * `dsa` is. Present in role key files from `kage keygen`; absent in PQ-only files.
+   */
+  account?: RoleAccountInfo;
 }
 
 export function serializeKeyBundle(bundle: KeyBundle): SerializedKeyFile {
@@ -62,7 +70,7 @@ export function deserializeKeyBundle(raw: SerializedKeyFile): KeyBundle {
 export async function saveKeyFile(
   filePath: string,
   bundle: KeyBundle,
-  opts?: { force?: boolean },
+  opts?: { force?: boolean; account?: RoleAccountInfo },
 ): Promise<string> {
   const absPath = resolve(filePath);
   if (!opts?.force && existsSync(absPath)) {
@@ -72,7 +80,8 @@ export async function saveKeyFile(
       "Pass --force to overwrite the existing key file.",
     );
   }
-  const json = JSON.stringify(serializeKeyBundle(bundle), null, 2) + "\n";
+  const data: SerializedKeyFile = { ...serializeKeyBundle(bundle), ...(opts?.account ? { account: opts.account } : {}) };
+  const json = JSON.stringify(data, null, 2) + "\n";
   await writeFile(absPath, json, { mode: 0o600 });
   await chmod(absPath, 0o600);
   return absPath;
@@ -89,6 +98,12 @@ export async function loadKeyFile(filePath: string): Promise<KeyBundle> {
   const content = await readFile(absPath, "utf8");
   const parsed = JSON.parse(content) as SerializedKeyFile;
   return deserializeKeyBundle(parsed);
+}
+
+/** The QoreChain account stored in a role key file, or null for a PQ-only file. */
+export async function loadKeyFileAccount(filePath: string): Promise<RoleAccountInfo | null> {
+  const parsed = JSON.parse(await readFile(resolve(filePath), "utf8")) as SerializedKeyFile;
+  return parsed.account ?? null;
 }
 
 export function loadDotEnv(cwd: string = process.cwd()): Record<string, string> {

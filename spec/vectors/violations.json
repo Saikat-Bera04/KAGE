@@ -1,0 +1,8 @@
+{
+  "V1": "bad_signature",
+  "V2": "unapproved_recipient",
+  "V3": "exceeds_per_tx_cap",
+  "V4": "exceeds_total_cap",
+  "V5": "broken_chain_or_fork",
+  "V6": "expired_or_revoked"
+}

@@ -11,6 +11,7 @@ import {
   serializeJson,
   ZERO_BYTES32,
   type Hex,
+  type KeyBundle,
 } from "@kage/sdk";
 import type { OperatorChain } from "./chain.js";
 import type { OperatorConfig } from "./config.js";
@@ -68,8 +69,9 @@ export function createOperatorServer(opts: {
   store: OperatorStore;
   chain: OperatorChain;
   log: Logger;
+  keys?: KeyBundle;
 }): Server {
-  const { config, store, chain, log } = opts;
+  const { config, store, chain, log, keys } = opts;
 
   return createServer(async (req, res) => {
     const cors = config.corsOrigin;
@@ -269,6 +271,7 @@ export function createOperatorServer(opts: {
             store,
             config,
             log,
+            { chain, keys },
           );
           sendJson(res, demoRes.status, demoRes.body, cors);
           return;

@@ -23,7 +23,7 @@ import { OperatorStore } from "../src/store.js";
 
 const ASSET: Address = "0x1111111111111111111111111111111111111111";
 const RECIP_A: Address = "0x2222222222222222222222222222222222222222";
-const EVIL_RECIP: Address = "0xA77ac40000000000000000000000000000000001";
+const EVIL_RECIP: Address = "0xa77AC40000000000000000000000000000000001";
 
 const taskRef = (n: number) => keccak256(toBytes(`intake-task-${n}`));
 

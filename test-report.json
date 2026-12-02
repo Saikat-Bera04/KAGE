@@ -1,0 +1,547 @@
+{
+  "date": "2026-11-30T06:18:28.649Z",
+  "commit": "d2531d920285",
+  "branch": "kiran",
+  "dirty": true,
+  "flags": [
+    "--only",
+    "6",
+    "--keep-stack"
+  ],
+  "durationMs": 299362,
+  "stages": [
+    {
+      "id": 6,
+      "name": "Frontend",
+      "gate": true,
+      "status": "passed",
+      "startedAt": "2026-11-30T06:13:29.331Z",
+      "durationMs": 299267,
+      "tests": [
+        {
+          "name": "6a npm run typecheck -w frontend",
+          "status": "passed",
+          "message": "\n> kage-frontend@0.1.0 typecheck\n> tsc --noEmit\n"
+        },
+        {
+          "name": "6a npm run build -w frontend (mock mode)",
+          "status": "passed",
+          "message": "   Generating static pages (1/6) \n   Generating static pages (2/6) \n   Generating static pages (4/6) \n ✓ Generating static pages (6/6)\n   Finalizing page optimization ...\n   Collecting build traces ...\n\nRoute (app)                                 Size  First Load JS\n┌ ○ /                                    2.42 kB         110 kB\n├ ○ /_not-found                             1 kB         106 kB\n├ ○ /dashboard                            825 kB         933 kB\n└ ○ /icon.svg                                0 B            0 B\n+ First Load JS shared by all             105 kB\n  ├ chunks/3131-f39191a0ea3dcbc0.js      46.7 kB\n  ├ chunks/c7879cf7-fabe25011515220e.js  54.2 kB\n  └ other shared chunks (total)          3.69 kB\n\n\n○  (Static)  prerendered as static content\n"
+        },
+        {
+          "name": "6a build: no type errors",
+          "status": "passed"
+        },
+        {
+          "name": "6a build: no hydration warnings",
+          "status": "passed"
+        },
+        {
+          "name": "6a landing page first-load JS < 120 kB (110 kB)",
+          "status": "passed"
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › hero video exists and is muted",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:15",
+          "durationMs": 916,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › poster shows when the video does not load",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:23",
+          "durationMs": 2597,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › the entrance finishes within 2.5 s and every hero part ends visible",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:42",
+          "durationMs": 3397,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › hero matches the committed baseline",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:54",
+          "durationMs": 4031,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › no horizontal scroll",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:74",
+          "durationMs": 1673,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › menu button opens and closes the sheet (click, Escape, click outside)",
+          "status": "skipped",
+          "location": "frontend/e2e/landing.spec.ts:84",
+          "durationMs": 166,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › Explore scrolls to #features and all six bento cards reveal",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:106",
+          "durationMs": 4641,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › Launch app goes to /dashboard",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:120",
+          "durationMs": 3066,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › ribbons move",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:132",
+          "durationMs": 1781,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [desktop-1563] landing page › favicon is the Kage icon.svg and the title is right",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:143",
+          "durationMs": 404,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › hero video exists and is muted",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:15",
+          "durationMs": 452,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › poster shows when the video does not load",
+          "status": "skipped",
+          "location": "frontend/e2e/landing.spec.ts:23",
+          "durationMs": 194,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › the entrance finishes within 2.5 s and every hero part ends visible",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:42",
+          "durationMs": 2935,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › hero matches the committed baseline",
+          "status": "skipped",
+          "location": "frontend/e2e/landing.spec.ts:54",
+          "durationMs": 150,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › no horizontal scroll",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:74",
+          "durationMs": 1963,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › menu button opens and closes the sheet (click, Escape, click outside)",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:84",
+          "durationMs": 3378,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › Explore scrolls to #features and all six bento cards reveal",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:106",
+          "durationMs": 4472,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › Launch app goes to /dashboard",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:120",
+          "durationMs": 3497,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › ribbons move",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:132",
+          "durationMs": 1704,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [tablet-900] landing page › favicon is the Kage icon.svg and the title is right",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:143",
+          "durationMs": 310,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › hero video exists and is muted",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:15",
+          "durationMs": 514,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › poster shows when the video does not load",
+          "status": "skipped",
+          "location": "frontend/e2e/landing.spec.ts:23",
+          "durationMs": 155,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › the entrance finishes within 2.5 s and every hero part ends visible",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:42",
+          "durationMs": 2851,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › hero matches the committed baseline",
+          "status": "skipped",
+          "location": "frontend/e2e/landing.spec.ts:54",
+          "durationMs": 158,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › no horizontal scroll",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:74",
+          "durationMs": 1890,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › menu button opens and closes the sheet (click, Escape, click outside)",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:84",
+          "durationMs": 3201,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › Explore scrolls to #features and all six bento cards reveal",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:106",
+          "durationMs": 4499,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › Launch app goes to /dashboard",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:120",
+          "durationMs": 3483,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › ribbons move",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:132",
+          "durationMs": 1733,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [phone-390] landing page › favicon is the Kage icon.svg and the title is right",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:143",
+          "durationMs": 296,
+          "gate": true
+        },
+        {
+          "name": "6b landing: [reduced-motion] landing page › @motion reduced motion: no intro, ribbons still, everything visible at once",
+          "status": "passed",
+          "location": "frontend/e2e/landing.spec.ts:155",
+          "durationMs": 1616,
+          "gate": true
+        },
+        {
+          "name": "6c a11y: [desktop-1563] axe: no serious or critical violations on /",
+          "status": "passed",
+          "location": "frontend/e2e/landing-a11y.spec.ts:8",
+          "durationMs": 3869,
+          "gate": true
+        },
+        {
+          "name": "6c a11y: [desktop-1563] every button and link has an accessible name on /",
+          "status": "passed",
+          "location": "frontend/e2e/landing-a11y.spec.ts:20",
+          "durationMs": 1889,
+          "gate": true
+        },
+        {
+          "name": "6c a11y: [desktop-1563] axe: no serious or critical violations on /dashboard",
+          "status": "passed",
+          "location": "frontend/e2e/landing-a11y.spec.ts:8",
+          "durationMs": 4124,
+          "gate": true
+        },
+        {
+          "name": "6c a11y: [desktop-1563] every button and link has an accessible name on /dashboard",
+          "status": "passed",
+          "location": "frontend/e2e/landing-a11y.spec.ts:20",
+          "durationMs": 1747,
+          "gate": true
+        },
+        {
+          "name": "6c a11y: [desktop-1563] focus is visible when tabbing through the header and the hero CTAs",
+          "status": "passed",
+          "location": "frontend/e2e/landing-a11y.spec.ts:43",
+          "durationMs": 3063,
+          "gate": true
+        },
+        {
+          "name": "6d dashboard-mock: [dashboard-mock] mock dashboard: honest demo, attack demo, reset",
+          "status": "failed",
+          "message": "Error: Timed out 30000ms waiting for expect(locator).toContainText(expected)\n\nLocator: locator('button').filter({ has: locator('.batch-no').filter({ hasText: /^Batch #1$/ }) })\nExpected string: \"Final\"\nReceived: <element(s) not found>\nCall log:\n  - expect.toContainText with timeout 30000ms\n  - waiting for locator('button').filter({ has: locator('.batch-no').filter({ hasText: /^Batch #1$/ }) })\n",
+          "location": "frontend/e2e/dashboard-mock.spec.ts:7",
+          "durationMs": 30546,
+          "gate": false
+        },
+        {
+          "name": "6e build the dashboard in live mode (.next-live)",
+          "status": "passed",
+          "message": "   Collecting build traces ...\n\nRoute (app)                                 Size  First Load JS\n┌ ○ /                                    2.42 kB         110 kB\n├ ○ /_not-found                             1 kB         106 kB\n├ ○ /dashboard                            830 kB         938 kB\n└ ○ /icon.svg                                0 B            0 B\n+ First Load JS shared by all             105 kB\n  ├ chunks/3131-f39191a0ea3dcbc0.js      46.7 kB\n  ├ chunks/c7879cf7-fabe25011515220e.js  54.2 kB\n  └ other shared chunks (total)          3.69 kB\n\n\n○  (Static)  prerendered as static content\n",
+          "gate": false
+        },
+        {
+          "name": "6e dashboard-live: [dashboard-live] live dashboard shows the stage 5 batches and watchtower alerts",
+          "status": "failed",
+          "message": "Error: Timed out 10000ms waiting for expect(locator).toBeVisible()\n\nLocator: locator('button').filter({ hasText: 'Rejected · V2' }).first()\nExpected: visible\nReceived: <element(s) not found>\nCall log:\n  - expect.toBeVisible with timeout 10000ms\n  - waiting for locator('button').filter({ hasText: 'Rejected · V2' }).first()\n",
+          "location": "frontend/e2e/dashboard-live.spec.ts:14",
+          "durationMs": 11225,
+          "gate": false
+        },
+        {
+          "name": "6e dashboard-live: [dashboard-live] live dashboard: seal a task in the browser, then Verify receipt ticks 7/7",
+          "status": "skipped",
+          "location": "frontend/e2e/dashboard-live.spec.ts:40",
+          "durationMs": 0,
+          "gate": false
+        },
+        {
+          "name": "6e dashboard-live: [dashboard-live] Reconnecting… appears when the watchtower stops and clears within 10 s of its return",
+          "status": "skipped",
+          "location": "frontend/e2e/dashboard-live.spec.ts:60",
+          "durationMs": 0,
+          "gate": false
+        }
+      ],
+      "artefacts": [
+        "test-artefacts/stage-6/next-build-mock.log",
+        "test-artefacts/stage-6/playwright-6b landing.log",
+        "test-artefacts/stage-6/artefacts/6c a11y/attachments-axe--2049e09918d3b76545f50531fecaf0c1d590cf0f.json",
+        "test-artefacts/stage-6/artefacts/6c a11y/attachments-axe-dashboard-34a62194a7c7d8a77d0efd02b8a5f63122e4b757.json",
+        "test-artefacts/stage-6/playwright-6c a11y.log",
+        "test-artefacts/stage-6/artefacts/6d dashboard-mock/dashboard-mock-mock-dashboard-honest-demo-attack-demo-reset-dashboard-mock-test-failed-1.png",
+        "test-artefacts/stage-6/playwright-6d dashboard-mock.log",
+        "test-artefacts/stage-6/next-build-live.log",
+        "test-artefacts/stage-6/artefacts/6e dashboard-live/dashboard-live-live-dashbo-d9471-tches-and-watchtower-alerts-dashboard-live-test-failed-1.png",
+        "test-artefacts/stage-6/playwright-6e dashboard-live.log"
+      ],
+      "notes": [
+        "Playwright's bundled Chromium is not installed: stage 6 runs on the system Google Chrome (PW_CHANNEL=chrome)."
+      ],
+      "metrics": {
+        "landing page first-load JS": "110 kB (budget 120 kB)"
+      },
+      "txs": []
+    }
+  ],
+  "matrix": [
+    {
+      "scenario": "Honest payment, end to end",
+      "expected": "final, paid, receipt 7/7",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.1 (not run)",
+        "6d: 6d dashboard-mock: [dashboard-mock] mock dashboard: honest demo, attack demo, reset failed",
+        "9.4 (not run)"
+      ]
+    },
+    {
+      "scenario": "Unapproved recipient (prompt injection)",
+      "expected": "operator refuses; if forced, V2 proven, slashed",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.2 (not run)",
+        "6d: 6d dashboard-mock: [dashboard-mock] mock dashboard: honest demo, attack demo, reset failed",
+        "9.5 (not run)"
+      ]
+    },
+    {
+      "scenario": "Payment over the per-payment cap",
+      "expected": "V3",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "4 (not run)",
+        "5.3 (not run)"
+      ]
+    },
+    {
+      "scenario": "Budget exceeded",
+      "expected": "V4; agent records the 422",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "4 (not run)",
+        "7 (not run)"
+      ]
+    },
+    {
+      "scenario": "Replay / fork / gap / wrong running total",
+      "expected": "V5",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.3 (not run)",
+        "9.6 (not run)"
+      ]
+    },
+    {
+      "scenario": "Expired, revoked or not-yet-valid mandate",
+      "expected": "V6",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "4 (not run)"
+      ]
+    },
+    {
+      "scenario": "Leaf not signed by the agent",
+      "expected": "V1 (post-quantum signature check on chain)",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "9.2 (not run)"
+      ]
+    },
+    {
+      "scenario": "Forged operator / user signature",
+      "expected": "revert BadSignature",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.3 (not run)",
+        "9.6 (not run)"
+      ]
+    },
+    {
+      "scenario": "Wrong previous header, ciphertext mismatch",
+      "expected": "revert",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.3 (not run)"
+      ]
+    },
+    {
+      "scenario": "Double withdrawal; withdraw from a rejected batch",
+      "expected": "revert",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.3 (not run)"
+      ]
+    },
+    {
+      "scenario": "Challenge after the window; finalize out of order",
+      "expected": "revert",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)",
+        "5.3 (not run)"
+      ]
+    },
+    {
+      "scenario": "Reclaim before the end; reclaim twice",
+      "expected": "revert",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "2 (not run)"
+      ]
+    },
+    {
+      "scenario": "Non-member reads a batch",
+      "expected": "KageSealError",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "3 (not run)",
+        "8 (not run)"
+      ]
+    },
+    {
+      "scenario": "Task text never logged or put on chain",
+      "expected": "none found",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "8 (not run)"
+      ]
+    },
+    {
+      "scenario": "Services restart or lose state",
+      "expected": "recover from chain",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "7 (not run)"
+      ]
+    },
+    {
+      "scenario": "Watchtower briefly offline",
+      "expected": "still challenges in time",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "7 (not run)"
+      ]
+    },
+    {
+      "scenario": "SDK = contract = CLI hashing",
+      "expected": "identical",
+      "ok": false,
+      "covered": [],
+      "missing": [
+        "1 (not run)"
+      ]
+    },
+    {
+      "scenario": "Landing page matches the design, no horizontal scroll, reduced motion respected",
+      "expected": "pass",
+      "ok": true,
+      "covered": [
+        "6b: 6b landing: [desktop-1563] landing page › hero video exists and is muted (+25)"
+      ],
+      "missing": []
+    },
+    {
+      "scenario": "Accessibility",
+      "expected": "no serious / critical axe issues",
+      "ok": true,
+      "covered": [
+        "6c: 6c a11y: [desktop-1563] axe: no serious or critical violations on / (+4)"
+      ],
+      "missing": []
+    }
+  ],
+  "processesLeft": []
+}

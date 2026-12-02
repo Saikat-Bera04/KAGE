@@ -9,7 +9,7 @@ import {
   type Address,
   type KageClient,
 } from "@kage/sdk";
-import { loadKeyFile } from "@kage/sdk/node";
+import { loadKeyFile, toQorAddress } from "@kage/sdk/node";
 import { createAlertsServer } from "./alerts.js";
 import {
   formatConfigSummary,
@@ -69,6 +69,8 @@ export async function startWatchtower(opts: {
       chainId: config.chainId,
       settlementAddress: config.settlementAddress,
       accountAddress: account.address,
+      // The PQC registry and EVM window are keyed by the qor1 address, not the 0x one.
+      cosmosAddress: toQorAddress(account.address),
       pqMode: config.pqMode,
     });
     const failed = checks.filter((c) => !c.ok);
@@ -122,7 +124,15 @@ export async function startWatchtower(opts: {
         isCatchup: false,
       });
       if (config.finalize) {
-        await runFinalizerPass({ client, store, log });
+        // The contract compares against block.timestamp, so use chain time, not the local clock.
+        let nowSeconds: bigint | undefined;
+        try {
+          const block = await client.publicClient.getBlock({ blockTag: "latest" });
+          nowSeconds = block.timestamp;
+        } catch {
+          nowSeconds = undefined;
+        }
+        await runFinalizerPass({ client, store, log, nowSeconds });
       }
     } finally {
       busy = false;
@@ -170,7 +180,7 @@ const isMain =
   import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"));
 
 if (isMain) {
-  startWatchtower()
+  startWatchtower({ skipDoctor: process.env.SKIP_DOCTOR === "1" })
     .then((wt) => {
       const shutdown = () => {
         wt.stop().finally(() => process.exit(0));

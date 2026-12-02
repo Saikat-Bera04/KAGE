@@ -20,14 +20,19 @@ export function detectColorLevel(opts?: {
     if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "") {
       return "none";
     }
+    // Piped / redirected output and CI logs get plain text, whatever the terminal
+    // advertises: COLORTERM is inherited by child processes whose stdout is a pipe.
+    if (process.stdout && !process.stdout.isTTY) return "none";
+    if (process.env.CI !== undefined && process.env.CI !== "" && process.env.CI !== "0" && process.env.CI !== "false") {
+      return "none";
+    }
+    const term = process.env.TERM ?? "";
+    if (term === "dumb") return "none";
     const colorterm = process.env.COLORTERM ?? "";
     if (colorterm === "truecolor" || colorterm === "24bit") {
       return "truecolor";
     }
-    const term = process.env.TERM ?? "";
-    if (term === "dumb") return "none";
     if (term.includes("256color")) return "256";
-    if (process.stdout && !process.stdout.isTTY) return "none";
   }
   return "16";
 }

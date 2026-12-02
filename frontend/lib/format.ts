@@ -1,4 +1,4 @@
-const DEFAULT_EXPLORER = "https://explorer.diana.qorechain.net";
+const DEFAULT_EXPLORER = "https://explore.qore.network";
 
 export function getExplorerUrl(): string {
   const env = process.env.NEXT_PUBLIC_EXPLORER_URL;

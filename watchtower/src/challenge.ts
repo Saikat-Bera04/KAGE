@@ -115,6 +115,17 @@ export async function submitChallenge(opts: {
     }
   }
 
+  const first = violations[0];
+  if (first) {
+    store.pushAlert({
+      kind: "breach-unprovable",
+      batchNo: Number(batch.batchNo),
+      violation: first.code,
+      txHash: batch.submitTxHash,
+      text: `Batch #${batch.batchNo} breaks ${first.code} (${VIOLATION_LABELS[first.code]}) but the contract accepts no challenge for it. Payout is still guarded on chain (paidLeaf, caps).`,
+    });
+    await store.save();
+  }
   return false;
 }
 

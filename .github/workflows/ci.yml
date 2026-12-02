@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+# No secrets are needed and nothing here touches Diana (stage 9 never runs in CI).
+permissions:
+  contents: read
+
+jobs:
+  test-all:
+    name: npm run test:all -- --ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      AGENT_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install
+        run: |
+          npm ci
+          pip install -e "agent[dev]"
+          npx --prefix frontend playwright install --with-deps chromium
+      - name: Build contracts and the SDK
+        run: |
+          (cd contracts && forge build)
+          node scripts/sync-abi.mjs && git diff --exit-code packages/kage-sdk/src/abi
+          npm run build -w @kage/sdk
+
+      - name: npm run test:all -- --ci
+        run: npm run test:all -- --ci
+
+      - name: Upload report and artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kage-test-report
+          path: |
+            test-report.md
+            test-report.json
+            test-artefacts/
+            data/local/logs/
+          if-no-files-found: warn

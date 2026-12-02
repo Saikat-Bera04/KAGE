@@ -78,7 +78,9 @@ export type Alert = {
     | "breach-proven"
     | "slashed"
     | "finalized"
-    | "withdrawn";
+    | "withdrawn"
+    | "invalid-payload"
+    | "breach-unprovable";
   batchNo: number;
   violation?: Violation;
   txHash: string;
@@ -130,4 +132,24 @@ export type KageState = {
   lastCiphertextHash: string | null;
   demoRunning: boolean;
   liveNotice: string | null;
+  /** Live mode only: per-service errors shown with the inline error style. */
+  serviceErrors?: string[];
+  /** Live mode only: the watchtower alert stream is down and reconnecting. */
+  reconnecting?: boolean;
+  /** Live mode only: values for the `kage mandate create` fallback panel. */
+  live?: LiveConfig;
+};
+
+export type LiveConfig = {
+  rpcUrl: string;
+  chainId: number;
+  settlement: string;
+  asset: string;
+  agentUrl: string;
+  /** The agent's advertised ML-DSA-87 public key (from its /health). */
+  agentKey: string | null;
+  /** QoreX can sign ML-DSA-87 digests (false in this build: see LIMITS.md). */
+  canSignMandate: boolean;
+  /** How the last task was sealed, shown as a quiet note when it is a fallback. */
+  sealNote: string | null;
 };

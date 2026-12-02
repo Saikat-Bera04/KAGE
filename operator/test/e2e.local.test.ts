@@ -17,6 +17,7 @@ import {
   toHexBytes,
   verifyReceipt,
   type Address,
+  type KageClient,
   type KeyBundle,
   type Receipt,
 } from "@kage/sdk";
@@ -28,23 +29,20 @@ import {
   startWatchtower,
   type RunningWatchtower,
 } from "../../watchtower/src/index.js";
-import { LocalKageChain } from "./local-chain.js";
+import { ANVIL_KEYS, AnvilKageChain } from "./anvil-chain.js";
 
-const USER_PK =
-  "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80" as const;
-const OP_PK =
-  "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d" as const;
-const WT_PK =
-  "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a" as const;
+const USER_PK = ANVIL_KEYS.user;
+const OP_PK = ANVIL_KEYS.operator;
+const WT_PK = ANVIL_KEYS.watchtower;
 
-const ASSET: Address = "0x1111111111111111111111111111111111111111";
-const SUPPLIER_A: Address = "0xA11ce00000000000000000000000000000000001";
-const SUPPLIER_B: Address = "0xB0b0000000000000000000000000000000000002";
-const ATTACKER: Address = "0xA77ac40000000000000000000000000000000001";
+const SUPPLIER_A: Address = "0xa11ce00000000000000000000000000000000001";
+const SUPPLIER_B: Address = "0xb0b0000000000000000000000000000000000002";
+const ATTACKER: Address = "0xa77AC40000000000000000000000000000000001";
 
-describe("local e2e: operator + watchtower", () => {
-  let chain: LocalKageChain;
-  let rpcUrl: string;
+const AUTH = { authorization: "Bearer e2e-token", "content-type": "application/json" };
+
+describe("local e2e on Anvil + real KageSettlement: operator + watchtower", () => {
+  const chain = new AnvilKageChain({ challengeWindow: 30n });
   let tmpDir: string;
   let operator: RunningOperator;
   let watchtower: RunningWatchtower;
@@ -52,12 +50,11 @@ describe("local e2e: operator + watchtower", () => {
   let agentKeys: KeyBundle;
   let opKeys: KeyBundle;
   let wtKeys: KeyBundle;
-  let userClient: ReturnType<typeof createKageClient>;
+  let userClient: KageClient;
 
   beforeAll(async () => {
     setPqMode("mock");
-    chain = new LocalKageChain();
-    rpcUrl = await chain.start();
+    const rpcUrl = await chain.start();
     tmpDir = mkdtempSync(join(tmpdir(), "kage-e2e-"));
 
     userKeys = await generateKeys();
@@ -65,29 +62,10 @@ describe("local e2e: operator + watchtower", () => {
     opKeys = await generateKeys();
     wtKeys = await generateKeys();
 
-    const opKeysPath = await saveKeyFile(join(tmpDir, "op.json"), opKeys, {
-      force: true,
-    });
-    const wtKeysPath = await saveKeyFile(join(tmpDir, "wt.json"), wtKeys, {
-      force: true,
-    });
-
-    const opAddr = privateKeyToAccount(OP_PK).address;
+    const opKeysPath = await saveKeyFile(join(tmpDir, "op.json"), opKeys, { force: true });
+    const wtKeysPath = await saveKeyFile(join(tmpDir, "wt.json"), wtKeys, { force: true });
     const wtAddr = privateKeyToAccount(WT_PK).address;
     const userAddr = privateKeyToAccount(USER_PK).address;
-
-    chain.setBalance(opAddr, 100n * 10n ** 18n);
-    chain.setBalance(wtAddr, 10n * 10n ** 18n);
-    chain.setBalance(userAddr, 100n * 10n ** 18n);
-
-    // Bond operator with 20 QOR
-    const opChainClient = createKageClient({
-      rpcUrl,
-      chainId: 9800,
-      settlementAddress: chain.settlementAddress,
-      account: privateKeyToAccount(OP_PK),
-    });
-    await (await opChainClient.bondOperator(20n * 10n ** 18n)).wait();
 
     userClient = createKageClient({
       rpcUrl,
@@ -95,13 +73,14 @@ describe("local e2e: operator + watchtower", () => {
       settlementAddress: chain.settlementAddress,
       account: privateKeyToAccount(USER_PK),
     });
+    await (await userClient.mintMockToken(chain.usdcAddress, userAddr, 1_000n)).wait();
 
     const wtConfig: WatchtowerConfig = {
       rpcUrl,
       restUrl: "http://127.0.0.1:0",
       chainId: 9800,
       settlementAddress: chain.settlementAddress,
-      deployBlock: 0n,
+      deployBlock: chain.deployBlock,
       keysFile: wtKeysPath,
       privateKey: WT_PK,
       pqMode: "mock",
@@ -112,14 +91,14 @@ describe("local e2e: operator + watchtower", () => {
       dataDir: join(tmpDir, "wt-data"),
       logFormat: "json",
     };
-    watchtower = await startWatchtower({ config: wtConfig });
+    watchtower = await startWatchtower({ config: wtConfig, skipDoctor: true });
 
     const opConfig: OperatorConfig = {
       rpcUrl,
       restUrl: "http://127.0.0.1:0",
       chainId: 9800,
       settlementAddress: chain.settlementAddress,
-      deployBlock: 0n,
+      deployBlock: chain.deployBlock,
       keysFile: opKeysPath,
       privateKey: OP_PK,
       watchtowerAddress: wtAddr,
@@ -129,228 +108,190 @@ describe("local e2e: operator + watchtower", () => {
       apiToken: "e2e-token",
       batchIntervalMs: 10,
       batchMaxLeaves: 8,
-      maxPayloadBytes: 24_000,
+      maxPayloadBytes: 96_000,
       demoMode: true,
+      autoBond: true,
       receiptsDir: join(tmpDir, "receipts"),
       dataDir: join(tmpDir, "op-data"),
       logFormat: "json",
     };
     const extraKem = new Map([[wtAddr.toLowerCase(), wtKeys.kem.publicKey]]);
-    operator = await startOperator({ config: opConfig, extraKemKeys: extraKem });
-  });
+    operator = await startOperator({ config: opConfig, extraKemKeys: extraKem, skipDoctor: true });
+  }, 60_000);
 
   afterAll(async () => {
     if (operator) await operator.stop();
     if (watchtower) await watchtower.stop();
-    if (chain) await chain.stop();
+    await chain.stop();
     if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("runs honest settlement -> 7/7 receipt, V2 attack -> slash, and V5 replay", async () => {
-    const baseUrl = `http://127.0.0.1:${operator.port}`;
-    const wtUrl = `http://127.0.0.1:${watchtower.port}`;
-    const agentKeyHex = toHexBytes(agentKeys.dsa.publicKey.bytes);
+  async function postLeaf(leaf: Parameters<typeof encodeSignedLeafJson>[0]) {
+    return fetch(`http://127.0.0.1:${operator.port}/v1/actions`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify({
+        leaf: encodeSignedLeafJson(leaf),
+        agentKey: toHexBytes(agentKeys.dsa.publicKey.bytes),
+      }),
+    });
+  }
 
-    // 1. Register demo mandate
+  async function demo(path: string) {
+    return fetch(`http://127.0.0.1:${operator.port}/v1/demo/${path}`, {
+      method: "POST",
+      headers: AUTH,
+      body: "{}",
+    });
+  }
+
+  it("auto-bonded the operator with its ML-DSA-87 key", async () => {
+    const info = await userClient.getOperatorInfo();
+    expect(info.operator.toLowerCase()).toBe(operator.chain.operatorAddress.toLowerCase());
+    expect(info.bond).toBe(20n * 10n ** 18n);
+    expect(info.operatorKeyHash).toBe(keccak256(opKeys.dsa.publicKey.bytes));
+  });
+
+  it("honest -> 7/7 receipt; V2 attack -> slash; exact replay -> unprovable but never paid twice", async () => {
+    const wtUrl = `http://127.0.0.1:${watchtower.port}`;
+    const now = await chain.now();
+
+    // 1. Register (approve + deposit) the demo mandate on the real contract
     const mandate = await signMandate(
       buildMandate({
         userKey: userKeys.dsa.publicKey,
         agentKey: agentKeys.dsa.publicKey,
-        asset: ASSET,
+        asset: chain.usdcAddress,
         recipients: [SUPPLIER_A, SUPPLIER_B],
         perTxCap: 250n,
         totalCap: 500n,
-        validFrom: chain.nowSeconds - 60n,
-        expiresAt: chain.nowSeconds + 86_400n,
+        validFrom: now - 60n,
+        expiresAt: now + 86_400n,
       }),
       userKeys.dsa.secretKey,
+      chain.domain(),
     );
     await (await userClient.registerMandate(mandate)).wait();
+    const onChain = await userClient.getMandate(mandate.id);
+    expect(onChain.active).toBe(true);
+    expect(onChain.agentKey).toBe(toHexBytes(agentKeys.dsa.publicKey.bytes));
 
-    // 1. Honest run: post Supplier A 180 and Supplier B 220
+    // 2. Honest run: Supplier A 180, Supplier B 220
     const task1Ref = keccak256(toBytes("honest-november-task"));
     const l1 = await signLeaf(
-      nextLeaf(null, mandate, {
-        recipient: SUPPLIER_A,
-        amount: 180n,
-        taskRef: task1Ref,
-      }),
+      nextLeaf(null, mandate, { recipient: SUPPLIER_A, amount: 180n, taskRef: task1Ref }),
       agentKeys.dsa.secretKey,
+      chain.domain(),
     );
     const l2 = await signLeaf(
-      nextLeaf(l1, mandate, {
-        recipient: SUPPLIER_B,
-        amount: 220n,
-        taskRef: task1Ref,
-      }),
+      nextLeaf(l1, mandate, { recipient: SUPPLIER_B, amount: 220n, taskRef: task1Ref }),
       agentKeys.dsa.secretKey,
+      chain.domain(),
     );
-
-    for (const leaf of [l1, l2]) {
-      const res = await fetch(`${baseUrl}/v1/actions`, {
-        method: "POST",
-        headers: {
-          authorization: "Bearer e2e-token",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          leaf: encodeSignedLeafJson(leaf),
-          agentKey: agentKeyHex,
-        }),
-      });
-      expect(res.status).toBe(202);
-    }
+    for (const leaf of [l1, l2]) expect((await postLeaf(leaf)).status).toBe(202);
 
     await new Promise((r) => setTimeout(r, 25));
     await operator.tickBatcher();
     await watchtower.tick();
-
     const batch1 = await userClient.getBatch(1n);
-    expect(batch1.batchNo).toBe(1n);
-    expect(batch1.challenged).toBe(false);
+    expect(batch1.status).toBe("pending");
 
-    // Advance chain past 30s challenge window
-    chain.advanceTime(35n);
-    await watchtower.tick();
-    await operator.pollEvents();
+    await chain.advanceTime(35n);
+    await watchtower.tick(); // finalizes
+    await operator.pollEvents(); // withdraws + writes receipt
 
-    const batch1Final = await userClient.getBatch(1n);
-    expect(batch1Final.finalized).toBe(true);
-    expect(chain.getRecipientPayout(SUPPLIER_A)).toBe(180n);
-    expect(chain.getRecipientPayout(SUPPLIER_B)).toBe(220n);
+    expect((await userClient.getBatch(1n)).status).toBe("final");
+    expect(await chain.tokenBalance(SUPPLIER_A)).toBe(180n);
+    expect(await chain.tokenBalance(SUPPLIER_B)).toBe(220n);
 
-    // Verify receipt passes 7/7
-    const receiptRes = await fetch(`${baseUrl}/v1/receipts/${task1Ref}`);
+    const receiptRes = await fetch(`http://127.0.0.1:${operator.port}/v1/receipts/${task1Ref}`);
     expect(receiptRes.status).toBe(200);
     const rawReceipt = (await receiptRes.json()) as Receipt & { batchNo: string };
     const verified = await verifyReceipt(
       { ...rawReceipt, batchNo: parseBigIntField(rawReceipt.batchNo) },
       userClient,
-      { nowSeconds: chain.nowSeconds },
+      { nowSeconds: await chain.now() },
     );
-    expect(verified.checks.every((c) => c.ok === true)).toBe(true);
+    expect(verified.checks.map((c) => c.ok)).toEqual([true, true, true, true, true, true, true]);
 
-    // 2. Attack run: V2 unapproved recipient 0xA77ac4...
-    const attackLeaf = await signLeaf(
-      nextLeaf(l2, mandate, {
-        recipient: ATTACKER,
-        amount: 90n,
-        taskRef: keccak256(toBytes("attack-task")),
-      }),
+    // 3. Attack run: the agent signs a payment to an unapproved recipient
+    const attackRef = keccak256(toBytes("attack-task"));
+    const a1 = await signLeaf(
+      nextLeaf(l2, mandate, { recipient: SUPPLIER_A, amount: 40n, taskRef: attackRef }),
       agentKeys.dsa.secretKey,
+      chain.domain(),
     );
-    const intakeReject = await fetch(`${baseUrl}/v1/actions`, {
-      method: "POST",
-      headers: {
-        authorization: "Bearer e2e-token",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        leaf: encodeSignedLeafJson(attackLeaf),
-        agentKey: agentKeyHex,
-      }),
-    });
-    expect(intakeReject.status).toBe(422);
-    const rejectJson = (await intakeReject.json()) as { error: { code: string } };
-    expect(rejectJson.error.code).toBe("V2");
+    const a2 = await signLeaf(
+      nextLeaf(a1, mandate, { recipient: ATTACKER, amount: 90n, taskRef: attackRef }),
+      agentKeys.dsa.secretKey,
+      chain.domain(),
+    );
+    expect((await postLeaf(a1)).status).toBe(202);
+    const rejected = await postLeaf(a2);
+    expect(rejected.status).toBe(422);
+    expect(((await rejected.json()) as { error: { code: string } }).error.code).toBe("V2");
 
-    // Enable evil include-unchecked and cut batch #2
-    const evilRes = await fetch(`${baseUrl}/v1/demo/include-unchecked`, {
-      method: "POST",
-      headers: {
-        authorization: "Bearer e2e-token",
-        "content-type": "application/json",
-      },
-      body: "{}",
-    });
-    expect(evilRes.status).toBe(200);
-
-    const wtBefore = await chain.dispatch("eth_getBalance", [
-      watchtower.address,
-    ]);
-    const userBefore = await chain.dispatch("eth_getBalance", [
-      privateKeyToAccount(USER_PK).address,
-    ]);
+    // Compromised operator includes the refused leaf anyway
+    expect((await demo("include-unchecked")).status).toBe(200);
+    const wtBefore = await chain.nativeBalance(watchtower.address);
+    const userBefore = await chain.nativeBalance(privateKeyToAccount(USER_PK).address);
 
     await new Promise((r) => setTimeout(r, 25));
     await operator.tickBatcher();
-    await watchtower.tick();
+    await watchtower.tick(); // decrypts, finds V2, challenges on chain
     await operator.pollEvents();
 
-    const batch2 = await userClient.getBatch(2n);
-    expect(batch2.challenged).toBe(true);
+    expect((await userClient.getBatch(2n)).status).toBe("rejected");
     expect(operator.store.state.stopped).toBe(true);
-    expect(chain.getRecipientPayout(ATTACKER)).toBe(0n);
+    expect((await userClient.getOperatorInfo()).bond).toBe(0n);
+    expect(await chain.tokenBalance(ATTACKER)).toBe(0n);
 
-    // Bond split 10 QOR to watchtower, 10 QOR to user
-    const wtAfter = await chain.dispatch("eth_getBalance", [
-      watchtower.address,
-    ]);
-    const userAfter = await chain.dispatch("eth_getBalance", [
-      privateKeyToAccount(USER_PK).address,
-    ]);
-    expect(BigInt(wtAfter as string) - BigInt(wtBefore as string)).toBe(
-      10n * 10n ** 18n,
-    );
-    expect(BigInt(userAfter as string) - BigInt(userBefore as string)).toBe(
+    // Bond split: 10 QOR to the challenger (minus gas), 10 QOR to the mandate user
+    const wtGain = (await chain.nativeBalance(watchtower.address)) - wtBefore;
+    expect(wtGain > 9n * 10n ** 18n && wtGain <= 10n * 10n ** 18n).toBe(true);
+    expect((await chain.nativeBalance(privateKeyToAccount(USER_PK).address)) - userBefore).toBe(
       10n * 10n ** 18n,
     );
 
-    const alertsRes = await fetch(`${wtUrl}/v1/alerts`);
-    const alertsJson = (await alertsRes.json()) as {
-      alerts: Array<{ kind: string; violation?: string }>;
+    const alerts1 = (await (await fetch(`${wtUrl}/v1/alerts`)).json()) as {
+      alerts: Array<{ kind: string; violation?: string; batchNo: number }>;
     };
-    expect(
-      alertsJson.alerts.some(
-        (a) => a.kind === "breach-proven" && a.violation === "V2",
-      ),
-    ).toBe(true);
+    expect(alerts1.alerts.some((a) => a.kind === "breach-proven" && a.violation === "V2")).toBe(
+      true,
+    );
 
-    // 3. Replay run: re-bond operator, trigger /v1/demo/replay -> watchtower proves V5
-    const opChainClient = createKageClient({
-      rpcUrl,
-      chainId: 9800,
-      settlementAddress: chain.settlementAddress,
-      account: privateKeyToAccount(OP_PK),
-    });
-    await (await opChainClient.bondOperator(20n * 10n ** 18n)).wait();
+    // 4. Rebond, then replay an already-paid leaf. The head was reset to #1, so the
+    //    replay lands in a *reused* batch #2. An exact replay has the same leaf hash,
+    //    so the contract cannot prove V5 for it; paidLeaf still blocks a 2nd payout.
+    const rebond = await demo("rebond");
+    expect(rebond.status).toBe(200);
+    expect((await userClient.getOperatorInfo()).bond).toBe(20n * 10n ** 18n);
 
-    const replayRes = await fetch(`${baseUrl}/v1/demo/replay`, {
-      method: "POST",
-      headers: {
-        authorization: "Bearer e2e-token",
-        "content-type": "application/json",
-      },
-      body: "{}",
-    });
-    expect(replayRes.status).toBe(200);
-
+    expect((await demo("replay")).status).toBe(200);
     await new Promise((r) => setTimeout(r, 25));
     await operator.tickBatcher();
     await watchtower.tick();
-    await operator.pollEvents();
 
-    const batch3 = await userClient.getBatch(3n);
-    expect(batch3.challenged).toBe(true);
-
-    const alertsRes2 = await fetch(`${wtUrl}/v1/alerts`);
-    const alertsJson2 = (await alertsRes2.json()) as {
+    const replayBatch = await userClient.getBatch(2n);
+    expect(replayBatch.status).toBe("pending");
+    const alerts2 = (await (await fetch(`${wtUrl}/v1/alerts`)).json()) as {
       alerts: Array<{ kind: string; violation?: string; batchNo: number }>;
     };
     expect(
-      alertsJson2.alerts.some(
-        (a) =>
-          a.kind === "breach-proven" &&
-          a.violation === "V5" &&
-          a.batchNo === 3,
+      alerts2.alerts.some(
+        (a) => a.kind === "breach-unprovable" && a.violation === "V5" && a.batchNo === 2,
       ),
     ).toBe(true);
+    // The rejected batch #2 is kept as evidence alongside the new #2
+    expect(Object.keys(watchtower.store.state.batches).some((k) => k.startsWith("2~"))).toBe(true);
 
-    // Verify receipt file exists on disk
-    const diskReceipt = readFileSync(
-      join(tmpDir, "receipts", `${task1Ref}.json`),
-      "utf8",
-    );
+    await chain.advanceTime(35n);
+    await watchtower.tick();
+    await operator.pollEvents();
+    expect((await userClient.getBatch(2n)).status).toBe("final");
+    expect(await chain.tokenBalance(SUPPLIER_B)).toBe(220n); // not paid twice
+
+    const diskReceipt = readFileSync(join(tmpDir, "receipts", `${task1Ref}.json`), "utf8");
     expect(JSON.parse(diskReceipt).taskRef).toBe(task1Ref);
-  }, 30_000);
+  }, 60_000);
 });

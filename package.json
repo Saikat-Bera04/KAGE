@@ -1,13 +1,37 @@
 {
   "name": "kage",
   "private": true,
+  "description": "Kage: spending rules an AI agent cannot break, enforced by a post-quantum rollup on QoreChain.",
+  "license": "MIT",
   "workspaces": [
     "packages/*",
     "operator",
-    "watchtower"
+    "watchtower",
+    "cli",
+    "frontend"
   ],
   "scripts": {
-    "dev:node": "tsx scripts/run-both.ts"
+    "build": "npm run build -w @kage/sdk && npm run typecheck -w @kage/operator -w @kage/watchtower -w @kage/cli && npm run build -w kage-frontend",
+    "build:contracts": "cd contracts && forge build && cd .. && node scripts/sync-abi.mjs",
+    "test": "npm run test:contracts && npm run test:node && npm run test:agent",
+    "test:contracts": "cd contracts && forge test",
+    "test:node": "npm run test -w @kage/sdk -w @kage/operator -w @kage/watchtower -w @kage/cli",
+    "test:agent": "cd agent && .venv/bin/pytest -q",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:node": "tsx scripts/run-both.ts",
+    "dev:all": "tsx scripts/dev-all.ts",
+    "demo:honest": "tsx cli/src/demo-honest.ts",
+    "demo:attack": "tsx cli/src/demo-attack.ts",
+    "demo:attacks": "tsx cli/src/attacks.ts",
+    "demo:status": "tsx cli/src/status.ts",
+    "featured-image": "tsx scripts/featured-image.ts",
+    "check": "tsx scripts/check-submission.ts",
+    "test:all": "tsx scripts/test-all.ts",
+    "test:unit": "tsx scripts/test-all.ts --only 1,2,3,4",
+    "test:local": "tsx scripts/test-all.ts --only 5,6,7",
+    "test:diana": "tsx scripts/test-all.ts --only 9 --diana",
+    "stack:up": "tsx scripts/local-stack.ts up",
+    "stack:down": "tsx scripts/local-stack.ts down"
   },
   "devDependencies": {
     "tsx": "^4.19.2",
@@ -16,5 +40,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "overrides": {
+    "playwright-core": "1.49.1"
   }
 }

@@ -1,0 +1,12 @@
+{
+  "blockNumber": 11150182,
+  "chainId": 9800,
+  "kageSettlement": "0x59b8E0AF06F467D86B539db5a5795945De0f6937",
+  "mockUsdc": "0x49BFD2bC21F2930B25C7b72b9F82821FE8E7EfEC",
+  "verifier": "0x8c93E7be73f769AB815E36285B7BDdEbBBED871E",
+  "deployTxs": {
+    "QorePqVerifier": "0x9201f2bddae8a22ab1886c0e8ef0d41994a51817bc6b8bb44c5ad4a067502300",
+    "MockUSDC": "0xd3d76ba54d1d17cbe488753303aa183f2d0a4c1e7e10afdfb80d28a780fce9a4",
+    "KageSettlement": "0x9fd0c5cf81b86951b3db245bdee33c05c1cd83665b25a15616ea23377c499153"
+  }
+}

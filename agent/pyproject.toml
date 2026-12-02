@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kage-agent"
+version = "0.1.0"
+description = "Kage AI agent: turns a sealed task into ML-DSA-87 signed payment leaves. Deliberately not trusted to enforce the mandate."
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27", "pydantic>=2", "python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+anthropic = ["anthropic"]
+openai = ["openai"]
+gemini = ["google-genai"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "ruff>=0.5", "mypy>=1.10"]
+
+[tool.setuptools.packages.find]
+include = ["kage_agent*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["kage_agent"]
+
+[[tool.mypy.overrides]]
+module = ["anthropic.*", "openai.*", "google.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

@@ -16,7 +16,11 @@ export interface DoctorOptions {
   chainId?: number;
   settlementAddress?: Address;
   accountAddress?: string;
+  /** qor1… form of the account for the REST checks (PQ key, EVM window). Defaults to accountAddress. */
+  cosmosAddress?: string;
   pqMode?: PqMode;
+  /** false: a missing KAGE_SETTLEMENT_ADDRESS is fine (before the deploy). */
+  requireSettlement?: boolean;
   requireEvmWindow?: boolean;
   requireRegisteredPqKey?: boolean;
 }
@@ -108,9 +112,9 @@ export async function runDoctorChecks(
       ok: true,
       detail: "mock mode (MockPqVerifier)",
     });
-  } else if (opts.accountAddress) {
+  } else if (opts.cosmosAddress ?? opts.accountAddress) {
     try {
-      const status = await keyStatus(opts.accountAddress, {
+      const status = await keyStatus((opts.cosmosAddress ?? opts.accountAddress)!, {
         restUrl: opts.restUrl,
       });
       const ok = status === "registered";
@@ -144,16 +148,18 @@ export async function runDoctorChecks(
       ok: true,
       detail: "mock mode",
     });
-  } else if (opts.accountAddress) {
+  } else if (opts.cosmosAddress ?? opts.accountAddress) {
     try {
-      const win = await getEvmWindowStatus(opts.accountAddress, {
+      const win = await getEvmWindowStatus((opts.cosmosAddress ?? opts.accountAddress)!, {
         restUrl: opts.restUrl,
       });
       const ok = Boolean(win.found && win.live);
       checks.push({
         name: "EVM window open",
         ok: opts.requireEvmWindow === false ? true : ok,
-        detail: ok ? "active" : "closed or not found",
+        detail: ok
+          ? `until block ${win.expiryHeight} · ${win.maxTxs - win.usedTxs} txs · ${(Number(win.maxValue - win.usedValue) / 1e6).toFixed(2)} QOR left`
+          : "closed or not found",
         fix: ok ? undefined : "Open an EVM authorization window before writes.",
       });
     } catch {
@@ -194,6 +200,12 @@ export async function runDoctorChecks(
         fix: "Check KAGE_SETTLEMENT_ADDRESS and RPC.",
       });
     }
+  } else if (opts.requireSettlement === false) {
+    checks.push({
+      name: "KageSettlement contract",
+      ok: true,
+      detail: "not deployed yet (skipped)",
+    });
   } else {
     checks.push({
       name: "KageSettlement contract",

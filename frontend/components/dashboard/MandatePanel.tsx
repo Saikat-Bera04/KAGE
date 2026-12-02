@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { explorerAddressUrl, explorerTxUrl, formatAmount, formatDuration, shortHash } from "@/lib/format";
 import { DEMO_AGENT_KEY, DEMO_RECIPIENTS } from "@/lib/kage.mock";
-import type { CreateMandateInput, Mandate, Recipient } from "@/lib/types";
+import type { CreateMandateInput, LiveConfig, Mandate, Recipient } from "@/lib/types";
 
 export function HashCopy({
   value,
@@ -63,6 +63,7 @@ export function MandatePanel({
   now,
   onCreate,
   onRevoke,
+  live,
 }: {
   mandate: Mandate | null;
   loading: boolean;
@@ -70,6 +71,7 @@ export function MandatePanel({
   now: number;
   onCreate: (input: CreateMandateInput) => Promise<unknown>;
   onRevoke: (id: string) => Promise<void>;
+  live?: LiveConfig;
 }) {
   const [agentKey, setAgentKey] = useState(
     mode === "mock" ? DEMO_AGENT_KEY : ""
@@ -85,6 +87,37 @@ export function MandatePanel({
   const [submitting, setSubmitting] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  // Live mode: prefill the agent's advertised ML-DSA-87 key.
+  useEffect(() => {
+    if (mode === "live" && live?.agentKey && !agentKey) setAgentKey(live.agentKey);
+  }, [mode, live?.agentKey, agentKey]);
+
+  const useCliFallback = mode === "live" && live !== undefined && !live.canSignMandate;
+  const cliCommand = live
+    ? [
+        "KAGE_PRIVATE_KEY=<your EVM key> kage mandate create --keys <your keys.json>",
+        `  --rpc ${live.rpcUrl} --chain-id ${live.chainId} --address ${live.settlement}`,
+        `  --asset ${live.asset}`,
+        `  --recipients ${recipients.map((r) => r.address).join(",") || "<0xA,0xB>"}`,
+        `  --per-tx-cap ${perTxCap} --total-cap ${totalCap} --expires-in ${Number(expiresInHours) * 3600}`,
+        agentKey && live.agentKey && agentKey.trim() === live.agentKey
+          ? `  --agent-url ${live.agentUrl} --register`
+          : `  --agent-key ${agentKey.trim() || "<agent ML-DSA-87 key>"} --register`,
+      ].join(" \\\n")
+    : "";
+
+  async function copyCommand() {
+    try {
+      await navigator.clipboard.writeText(cliCommand);
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 1400);
+    } catch {
+      // ignore clipboard denial
+    }
+    void handleSubmit();
+  }
 
   function addRecipient() {
     const label = recLabel.trim();
@@ -396,15 +429,38 @@ export function MandatePanel({
               </select>
             </div>
 
-            <Button
-              type="submit"
-              variant="solid"
-              size="s"
-              full
-              disabled={submitting}
-            >
-              {submitting ? "Signing…" : "Sign and deposit"}
-            </Button>
+            {useCliFallback ? (
+              <div className="field">
+                <label htmlFor="mandate-cli">Sign and deposit from your terminal</label>
+                <p className="quiet-note">
+                  QoreX cannot sign an ML-DSA-87 mandate yet. Run this with your post-quantum
+                  key file; the mandate appears here when MandateRegistered lands.
+                </p>
+                <details className="json-details" open>
+                  <summary>kage mandate create</summary>
+                  <pre id="mandate-cli">{cliCommand}</pre>
+                </details>
+                <Button
+                  variant="solid"
+                  size="s"
+                  full
+                  disabled={recipients.length === 0}
+                  onClick={copyCommand}
+                >
+                  {copiedCmd ? "Copied" : submitting ? "Waiting for MandateRegistered…" : "Copy command"}
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="submit"
+                variant="solid"
+                size="s"
+                full
+                disabled={submitting}
+              >
+                {submitting ? "Signing…" : "Sign and deposit"}
+              </Button>
+            )}
           </form>
         )}
 

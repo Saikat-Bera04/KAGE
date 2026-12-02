@@ -27,7 +27,7 @@ describe("operator batcher & atomic store", () => {
     const candidate = await cutBatchCandidate({
       store,
       chain: {} as OperatorChain,
-      config: { ...cfg, maxPayloadBytes: 24_000 } as OperatorConfig,
+      config: { ...cfg, maxPayloadBytes: 96_000 } as OperatorConfig,
       operatorAddress: "0x1111111111111111111111111111111111111111",
       resolveKem: async () => null,
       log: createLogger("operator", "json"),
